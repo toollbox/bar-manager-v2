@@ -123,7 +123,7 @@ test("all themes save per user, render across pages, and survive another browser
     expect(invalid.error).not.toBeNull();
 
     const secondContext = await browser.newContext({
-      baseURL: "http://127.0.0.1:3000",
+      baseURL: test.info().project.use.baseURL,
     });
     try {
       const fresh = await secondContext.newPage();
