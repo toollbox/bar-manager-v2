@@ -7,6 +7,7 @@ import {
   addLocation,
   changeMember,
   createInvitation,
+  revokeInvitation,
   type SettingsState,
 } from "./actions";
 
@@ -139,6 +140,24 @@ export function MemberForm({ userId, role }: { userId: string; role: string }) {
           Save role
         </button>
       </div>
+      <Feedback state={state} />
+    </form>
+  );
+}
+export function RevokeInvitationForm({ invitationId }: { invitationId: string }) {
+  const [state, action, pending] = useActionState(
+    revokeInvitation,
+    {} as SettingsState,
+  );
+  return (
+    <form action={action}>
+      <input name="invitationId" type="hidden" value={invitationId} />
+      <button
+        className="rounded-xl border border-border px-3 py-1.5 text-sm font-semibold disabled:opacity-50"
+        disabled={pending}
+      >
+        Revoke
+      </button>
       <Feedback state={state} />
     </form>
   );

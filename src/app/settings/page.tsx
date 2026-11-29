@@ -7,6 +7,7 @@ import {
   InvitationForm,
   LocationForm,
   MemberForm,
+  RevokeInvitationForm,
 } from "./settings-forms";
 
 export default async function SettingsPage() {
@@ -16,6 +17,17 @@ export default async function SettingsPage() {
   });
   if (error) throw new Error("Unable to load team members.");
   const owner = membership.role === "owner";
+  // RLS limits invitations to owners; skip the query for other roles.
+  const { data: invitations, error: invitationsError } = owner
+    ? await supabase
+        .from("organization_invitations")
+        .select("id, email, role, expires_at")
+        .eq("organization_id", membership.organization_id)
+        .is("accepted_at", null)
+        .gt("expires_at", new Date().toISOString())
+        .order("created_at", { ascending: false })
+    : { data: [], error: null };
+  if (invitationsError) throw new Error("Unable to load invitations.");
   const currentTheme = await getCurrentTheme();
   return (
     <main className="min-h-screen bg-background">
@@ -57,6 +69,32 @@ export default async function SettingsPage() {
             <div className="mt-6">
               <h3 className="mb-3 text-sm font-semibold">Invite a teammate</h3>
               <InvitationForm />
+              {invitations?.length ? (
+                <div className="mt-6">
+                  <h3 className="mb-3 text-sm font-semibold">
+                    Pending invitations
+                  </h3>
+                  <div className="divide-y divide-border-subtle">
+                    {invitations.map((invitation) => (
+                      <div
+                        className="flex flex-wrap items-center justify-between gap-3 py-3"
+                        key={invitation.id}
+                      >
+                        <p className="text-sm">
+                          {invitation.email}{" "}
+                          <span className="text-muted-foreground">
+                            · {invitation.role} · expires{" "}
+                            {new Date(
+                              invitation.expires_at,
+                            ).toLocaleDateString()}
+                          </span>
+                        </p>
+                        <RevokeInvitationForm invitationId={invitation.id} />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
             </div>
           ) : null}
         </section>

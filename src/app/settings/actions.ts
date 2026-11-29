@@ -138,6 +138,32 @@ export async function createInvitation(
   };
 }
 
+export async function revokeInvitation(
+  _state: SettingsState,
+  formData: FormData,
+): Promise<SettingsState> {
+  const { supabase, membership } = await requireWorkspace();
+  if (membership.role !== "owner")
+    return { error: true, message: "Only owners can revoke invitations." };
+  const id = z.uuid().safeParse(formData.get("invitationId"));
+  if (!id.success) return { error: true, message: "Invalid invitation." };
+  // Only pending invitations can be revoked; accepted ones stay as history.
+  const { data, error } = await supabase
+    .from("organization_invitations")
+    .delete()
+    .eq("id", id.data)
+    .eq("organization_id", membership.organization_id)
+    .is("accepted_at", null)
+    .select("id");
+  if (error || !data?.length)
+    return {
+      error: true,
+      message: "Could not revoke invitation. It may already be used.",
+    };
+  revalidateWorkspace();
+  return { message: "Invitation revoked." };
+}
+
 export async function acceptInvitation(
   _state: SettingsState,
   formData: FormData,
