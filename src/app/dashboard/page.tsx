@@ -11,6 +11,7 @@ import Link from "next/link";
 
 import { logout } from "@/app/dashboard/actions";
 import { StarterBarCard } from "@/app/dashboard/starter-bar-card";
+import { fetchAll } from "@/data/paginate";
 import { requireWorkspace } from "@/data/workspace";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { formatStockQuantity } from "@/domain/units";
@@ -32,29 +33,49 @@ export default async function DashboardPage() {
     settingsResult,
     productionResult,
   ] = await Promise.all([
-    supabase
-      .from("inventory_products")
-      .select("id, brand, name, ingredient_id, stock_unit")
-      .eq("organization_id", membership.organization_id)
-      .eq("is_active", true),
-    supabase
-      .from("ingredients")
-      .select("id, base_unit")
-      .eq("organization_id", membership.organization_id)
-      .eq("is_active", true),
-    supabase
-      .from("cocktails")
-      .select("id")
-      .eq("organization_id", membership.organization_id)
-      .eq("is_active", true),
-    supabase
-      .from("inventory_balances")
-      .select("inventory_product_id, quantity")
-      .eq("location_id", location.id),
-    supabase
-      .from("location_products")
-      .select("inventory_product_id, reorder_point")
-      .eq("location_id", location.id),
+    fetchAll((from, to) =>
+      supabase
+        .from("inventory_products")
+        .select("id, brand, name, ingredient_id, stock_unit")
+        .eq("organization_id", membership.organization_id)
+        .eq("is_active", true)
+        .order("id")
+        .range(from, to),
+    ),
+    fetchAll((from, to) =>
+      supabase
+        .from("ingredients")
+        .select("id, base_unit")
+        .eq("organization_id", membership.organization_id)
+        .eq("is_active", true)
+        .order("id")
+        .range(from, to),
+    ),
+    fetchAll((from, to) =>
+      supabase
+        .from("cocktails")
+        .select("id")
+        .eq("organization_id", membership.organization_id)
+        .eq("is_active", true)
+        .order("id")
+        .range(from, to),
+    ),
+    fetchAll((from, to) =>
+      supabase
+        .from("inventory_balances")
+        .select("inventory_product_id, quantity")
+        .eq("location_id", location.id)
+        .order("inventory_product_id")
+        .range(from, to),
+    ),
+    fetchAll((from, to) =>
+      supabase
+        .from("location_products")
+        .select("inventory_product_id, reorder_point")
+        .eq("location_id", location.id)
+        .order("inventory_product_id")
+        .range(from, to),
+    ),
     supabase.rpc("daily_production_totals", {
       target_location_id: location.id,
     }),

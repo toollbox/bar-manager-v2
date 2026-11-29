@@ -174,7 +174,13 @@ export async function updateCatalogImage(
   const { supabase, membership } = await requireInventoryManager();
   const expectedPrefix = `${membership.organization_id}/${entityType}/${entityId}/`;
 
-  if (!imagePath.startsWith(expectedPrefix)) {
+  const fileName = imagePath.slice(expectedPrefix.length);
+  // One plain file name under the item's folder: no nested or dot segments.
+  if (
+    !imagePath.startsWith(expectedPrefix) ||
+    !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(fileName) ||
+    fileName.includes("..")
+  ) {
     return { error: "Invalid image path." };
   }
 

@@ -4,15 +4,14 @@ import { calculateReorder } from "@/domain/purchasing";
 
 describe("calculateReorder", () => {
   it("orders whole bottles up to target stock", () => {
-    expect(calculateReorder({ quantity: 500, reorderPoint: 750, targetStock: 3000, bottleSize: 750, bottleCost: 20 })).toEqual({
+    expect(calculateReorder({ quantity: 500, reorderPoint: 750, targetStock: 3000, bottleSize: 750 })).toEqual({
       isLow: true,
       suggestedQuantity: 2500,
       suggestedPackages: 4,
-      estimatedCost: 80,
     });
   });
 
   it("does not recommend stock above the reorder point", () => {
-    expect(calculateReorder({ quantity: 1000, reorderPoint: 750, targetStock: 3000, bottleSize: 750, bottleCost: 20 }).suggestedQuantity).toBe(0);
+    expect(calculateReorder({ quantity: 1000, reorderPoint: 750, targetStock: 3000, bottleSize: 750 }).suggestedQuantity).toBe(0);
   });
 });

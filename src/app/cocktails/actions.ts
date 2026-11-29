@@ -1,5 +1,7 @@
 "use server";
 
+import { z } from "zod";
+
 import { revalidateWorkspace } from "@/lib/revalidate-workspace";
 
 import { MANAGER_ROLES, requireRole } from "@/data/auth";
@@ -68,8 +70,10 @@ export async function updateCocktail(
   const result = cocktailInput(formData);
   if (!result.success)
     return { status: "error", errors: result.error.flatten().fieldErrors };
+  if (!z.uuid().safeParse(cocktailId).success)
+    return { status: "error", message: "Cocktail not found." };
   const { supabase, membership } = await requireRecipeManager();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("cocktails")
     .update({
       name: result.data.name,
@@ -80,7 +84,9 @@ export async function updateCocktail(
       image_url: result.data.imageUrl ?? null,
     })
     .eq("id", cocktailId)
-    .eq("organization_id", membership.organization_id);
+    .eq("organization_id", membership.organization_id)
+    .select("id")
+    .maybeSingle();
   if (error)
     return {
       status: "error",
@@ -89,6 +95,8 @@ export async function updateCocktail(
           ? "That cocktail name is already in use."
           : "Could not update the cocktail.",
     };
+  // An unknown or other-organization id matches no rows and is not a DB error.
+  if (!data) return { status: "error", message: "Cocktail not found." };
   revalidateWorkspace();
   return { status: "success", message: "Cocktail details updated." };
 }
@@ -179,12 +187,14 @@ export async function deleteRecipeLine(
   _state: CocktailFormState,
   formData: FormData,
 ): Promise<CocktailFormState> {
-  const id = String(formData.get("id") ?? "");
+  const id = z.uuid().safeParse(formData.get("id"));
+  if (!id.success)
+    return { status: "error", message: "Recipe ingredient not found." };
   const { supabase, membership } = await requireRecipeManager();
   const { error } = await supabase
     .from("cocktail_ingredients")
     .delete()
-    .eq("id", id)
+    .eq("id", id.data)
     .eq("organization_id", membership.organization_id)
     .select("id")
     .single();
@@ -198,12 +208,13 @@ export async function deleteRecipeLine(
 }
 
 export async function archiveCocktail(formData: FormData) {
-  const id = String(formData.get("id") ?? "");
+  const id = z.uuid().safeParse(formData.get("id"));
+  if (!id.success) return;
   const { supabase, membership } = await requireRecipeManager();
   const { error } = await supabase
     .from("cocktails")
     .update({ is_active: false })
-    .eq("id", id)
+    .eq("id", id.data)
     .eq("organization_id", membership.organization_id)
     .select("id")
     .single();

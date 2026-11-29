@@ -19,6 +19,7 @@ import {
   ProductForm,
   StockMovementForm,
 } from "@/app/inventory/inventory-forms";
+import { fetchAll } from "@/data/paginate";
 import { requireWorkspace } from "@/data/workspace";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { formatStockQuantity, unitLabel } from "@/domain/units";
@@ -38,28 +39,44 @@ export default async function InventoryPage() {
     settingsResult,
     movementsResult,
   ] = await Promise.all([
-    supabase
-      .from("ingredients")
-      .select(
-        "id, name, category, base_unit, default_unit, image_path, image_url, is_active",
-      )
-      .eq("organization_id", membership.organization_id)
-      .order("name"),
-    supabase
-      .from("inventory_products")
-      .select(
-        "id, ingredient_id, brand, name, variant, bottle_size, stock_unit, image_path, image_url, is_active",
-      )
-      .eq("organization_id", membership.organization_id)
-      .order("brand"),
-    supabase
-      .from("inventory_balances")
-      .select("inventory_product_id, quantity")
-      .eq("location_id", location.id),
-    supabase
-      .from("location_products")
-      .select("inventory_product_id, reorder_point, target_stock")
-      .eq("location_id", location.id),
+    fetchAll((from, to) =>
+      supabase
+        .from("ingredients")
+        .select(
+          "id, name, category, base_unit, default_unit, image_path, image_url, is_active",
+        )
+        .eq("organization_id", membership.organization_id)
+        .order("name")
+        .order("id")
+        .range(from, to),
+    ),
+    fetchAll((from, to) =>
+      supabase
+        .from("inventory_products")
+        .select(
+          "id, ingredient_id, brand, name, variant, bottle_size, stock_unit, image_path, image_url, is_active",
+        )
+        .eq("organization_id", membership.organization_id)
+        .order("brand")
+        .order("id")
+        .range(from, to),
+    ),
+    fetchAll((from, to) =>
+      supabase
+        .from("inventory_balances")
+        .select("inventory_product_id, quantity")
+        .eq("location_id", location.id)
+        .order("inventory_product_id")
+        .range(from, to),
+    ),
+    fetchAll((from, to) =>
+      supabase
+        .from("location_products")
+        .select("inventory_product_id, reorder_point, target_stock")
+        .eq("location_id", location.id)
+        .order("inventory_product_id")
+        .range(from, to),
+    ),
     supabase
       .from("inventory_movements")
       .select(

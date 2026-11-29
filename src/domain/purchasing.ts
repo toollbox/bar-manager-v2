@@ -3,13 +3,11 @@ export function calculateReorder({
   reorderPoint,
   targetStock,
   bottleSize,
-  bottleCost,
 }: {
   quantity: number;
   reorderPoint: number;
   targetStock: number;
   bottleSize: number | null;
-  bottleCost: number | null;
 }) {
   const isLow = reorderPoint > 0 && quantity <= reorderPoint;
   const suggestedQuantity = isLow ? Math.max(targetStock - quantity, 0) : 0;
@@ -20,8 +18,5 @@ export function calculateReorder({
     isLow,
     suggestedQuantity,
     suggestedPackages,
-    estimatedCost: suggestedPackages !== null && bottleCost !== null
-      ? suggestedPackages * bottleCost
-      : null,
   };
 }

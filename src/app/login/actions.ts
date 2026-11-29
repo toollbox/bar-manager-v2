@@ -51,7 +51,15 @@ export async function signup(
   const { data, error } = await supabase.auth.signUp(result.data);
 
   if (error) {
-    return { message: error.message };
+    // Show only known-safe feedback; raw messages can reveal whether an email is registered.
+    return {
+      message:
+        error.code === "weak_password"
+          ? "Choose a stronger password."
+          : error.code?.startsWith("over_")
+            ? "Too many attempts. Please wait a few minutes and try again."
+            : "We could not create your account. Please try again.",
+    };
   }
 
   if (!data.session) {

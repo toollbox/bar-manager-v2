@@ -7,6 +7,7 @@ import {
 import Link from "next/link";
 
 import { ReceiveForm } from "@/app/purchasing/receive-form";
+import { fetchAll } from "@/data/paginate";
 import { requireWorkspace } from "@/data/workspace";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { calculateReorder } from "@/domain/purchasing";
@@ -17,23 +18,39 @@ export default async function PurchasingPage() {
 
   const [productsResult, ingredientsResult, balancesResult, settingsResult] =
     await Promise.all([
-      supabase
-        .from("inventory_products")
-        .select("id, ingredient_id, brand, name, bottle_size, stock_unit")
-        .eq("organization_id", membership.organization_id)
-        .eq("is_active", true),
-      supabase
-        .from("ingredients")
-        .select("id, name, base_unit")
-        .eq("organization_id", membership.organization_id),
-      supabase
-        .from("inventory_balances")
-        .select("inventory_product_id, quantity")
-        .eq("location_id", location.id),
-      supabase
-        .from("location_products")
-        .select("inventory_product_id, reorder_point, target_stock")
-        .eq("location_id", location.id),
+      fetchAll((from, to) =>
+        supabase
+          .from("inventory_products")
+          .select("id, ingredient_id, brand, name, bottle_size, stock_unit")
+          .eq("organization_id", membership.organization_id)
+          .eq("is_active", true)
+          .order("id")
+          .range(from, to),
+      ),
+      fetchAll((from, to) =>
+        supabase
+          .from("ingredients")
+          .select("id, name, base_unit")
+          .eq("organization_id", membership.organization_id)
+          .order("id")
+          .range(from, to),
+      ),
+      fetchAll((from, to) =>
+        supabase
+          .from("inventory_balances")
+          .select("inventory_product_id, quantity")
+          .eq("location_id", location.id)
+          .order("inventory_product_id")
+          .range(from, to),
+      ),
+      fetchAll((from, to) =>
+        supabase
+          .from("location_products")
+          .select("inventory_product_id, reorder_point, target_stock")
+          .eq("location_id", location.id)
+          .order("inventory_product_id")
+          .range(from, to),
+      ),
     ]);
   if (
     [productsResult, ingredientsResult, balancesResult, settingsResult].some(
@@ -69,7 +86,6 @@ export default async function PurchasingPage() {
         targetStock: Number(locationSettings?.target_stock ?? 0),
         bottleSize:
           product.bottle_size === null ? null : Number(product.bottle_size),
-        bottleCost: null,
       }),
     };
   });

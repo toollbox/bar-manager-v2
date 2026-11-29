@@ -8,6 +8,7 @@ import {
   RecipeLineForm,
 } from "@/app/cocktails/cocktail-forms";
 import { CatalogImage } from "@/app/inventory/catalog-image";
+import { fetchAll } from "@/data/paginate";
 import { requireWorkspace } from "@/data/workspace";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { formatQuantity } from "@/domain/units";
@@ -19,31 +20,47 @@ export default async function CocktailsPage() {
 
   const [cocktailsResult, linesResult, ingredientsResult, productsResult] =
     await Promise.all([
-      supabase
-        .from("cocktails")
-        .select(
-          "id, name, description, instructions, glassware, garnish, image_path, image_url",
-        )
-        .eq("organization_id", membership.organization_id)
-        .eq("is_active", true)
-        .order("name"),
-      supabase
-        .from("cocktail_ingredients")
-        .select(
-          "id, cocktail_id, ingredient_id, preferred_product_id, selection_policy, quantity_in_base_unit, notes",
-        )
-        .eq("organization_id", membership.organization_id)
-        .order("created_at"),
-      supabase
-        .from("ingredients")
-        .select("id, name, base_unit, default_unit, is_active")
-        .eq("organization_id", membership.organization_id)
-        .order("name"),
-      supabase
-        .from("inventory_products")
-        .select("id, ingredient_id, brand, name, is_active")
-        .eq("organization_id", membership.organization_id)
-        .order("brand"),
+      fetchAll((from, to) =>
+        supabase
+          .from("cocktails")
+          .select(
+            "id, name, description, instructions, glassware, garnish, image_path, image_url",
+          )
+          .eq("organization_id", membership.organization_id)
+          .eq("is_active", true)
+          .order("name")
+          .order("id")
+          .range(from, to),
+      ),
+      fetchAll((from, to) =>
+        supabase
+          .from("cocktail_ingredients")
+          .select(
+            "id, cocktail_id, ingredient_id, preferred_product_id, selection_policy, quantity_in_base_unit, notes",
+          )
+          .eq("organization_id", membership.organization_id)
+          .order("created_at")
+          .order("id")
+          .range(from, to),
+      ),
+      fetchAll((from, to) =>
+        supabase
+          .from("ingredients")
+          .select("id, name, base_unit, default_unit, is_active")
+          .eq("organization_id", membership.organization_id)
+          .order("name")
+          .order("id")
+          .range(from, to),
+      ),
+      fetchAll((from, to) =>
+        supabase
+          .from("inventory_products")
+          .select("id, ingredient_id, brand, name, is_active")
+          .eq("organization_id", membership.organization_id)
+          .order("brand")
+          .order("id")
+          .range(from, to),
+      ),
     ]);
   if (
     [cocktailsResult, linesResult, ingredientsResult, productsResult].some(
