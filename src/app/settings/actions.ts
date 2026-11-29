@@ -42,14 +42,17 @@ export async function saveTheme(
 
 export async function selectOrganization(formData: FormData) {
   const { supabase, userId } = await requireUser();
-  const id = String(formData.get("organizationId"));
+  const parsed = z.uuid().safeParse(formData.get("organizationId"));
+  if (!parsed.success) return;
+  const id = parsed.data;
   const { data } = await supabase
     .from("organization_members")
     .select("organization_id")
     .eq("user_id", userId)
     .eq("organization_id", id)
     .single();
-  if (!data) throw new Error("Workspace not found.");
+  // Ignore stale or forged selections; the current workspace stays selected.
+  if (!data) return;
   await setWorkspaceCookie(ORGANIZATION_COOKIE, id);
   await clearWorkspaceCookie(LOCATION_COOKIE);
   revalidateWorkspace();
@@ -58,8 +61,8 @@ export async function selectOrganization(formData: FormData) {
 export async function selectLocation(formData: FormData) {
   const { locations } = await requireWorkspace();
   const id = String(formData.get("locationId"));
-  if (!locations.some((location) => location.id === id))
-    throw new Error("Location not found.");
+  // Ignore stale or forged selections; the current location stays selected.
+  if (!locations.some((location) => location.id === id)) return;
   await setWorkspaceCookie(LOCATION_COOKIE, id);
   revalidateWorkspace();
 }
@@ -74,7 +77,7 @@ export async function addLocation(
   const result = z
     .object({
       name: z.string().trim().min(2).max(120),
-      timezone: z.string().max(100),
+      timezone: z.string().trim().min(1).max(100),
     })
     .safeParse({
       name: formData.get("name"),

@@ -29,6 +29,31 @@ async function requireInventoryManager() {
   return requireRole(MANAGER_ROLES, "manage inventory");
 }
 
+const productFields = [
+  "locationId",
+  "brand",
+  "name",
+  "variant",
+  "bottleSize",
+  "bottleSizeUnit",
+  "stockUnit",
+  "defaultCost",
+  "openingQuantity",
+  "openingQuantityUnit",
+  "reorderPoint",
+  "reorderPointUnit",
+  "targetStock",
+  "targetStockUnit",
+  "imageUrl",
+] as const;
+
+/** Picks only the known product fields from a form submission. */
+function productFormInput(formData: FormData) {
+  return Object.fromEntries(
+    productFields.map((field) => [field, formData.get(field)]),
+  );
+}
+
 export async function createIngredient(
   _state: InventoryFormState,
   formData: FormData,
@@ -73,18 +98,8 @@ export async function createInventoryProduct(
   formData: FormData,
 ): Promise<InventoryFormState> {
   const result = createInventoryProductSchema.safeParse({
-    ...Object.fromEntries(formData),
+    ...productFormInput(formData),
     ingredientId: formData.get("ingredientId"),
-    locationId: formData.get("locationId"),
-    brand: formData.get("brand"),
-    name: formData.get("name"),
-    variant: formData.get("variant"),
-    bottleSize: formData.get("bottleSize"),
-    defaultCost: formData.get("defaultCost"),
-    openingQuantity: formData.get("openingQuantity"),
-    reorderPoint: formData.get("reorderPoint"),
-    targetStock: formData.get("targetStock"),
-    imageUrl: formData.get("imageUrl"),
   });
 
   if (!result.success) {
@@ -274,7 +289,12 @@ export async function updateIngredient(
   _state: InventoryFormState,
   formData: FormData,
 ): Promise<InventoryFormState> {
-  const result = createIngredientSchema.safeParse(Object.fromEntries(formData));
+  const result = createIngredientSchema.safeParse({
+    name: formData.get("name"),
+    category: formData.get("category"),
+    baseUnit: formData.get("baseUnit"),
+    imageUrl: formData.get("imageUrl"),
+  });
   if (!z.uuid().safeParse(id).success || !result.success)
     return { status: "error", message: "Check the ingredient details." };
   const { supabase, membership } = await requireInventoryManager();
@@ -309,7 +329,7 @@ export async function updateProduct(
   formData: FormData,
 ): Promise<InventoryFormState> {
   const result = createInventoryProductSchema.safeParse({
-    ...Object.fromEntries(formData),
+    ...productFormInput(formData),
     ingredientId,
     openingQuantity: 0,
   });
