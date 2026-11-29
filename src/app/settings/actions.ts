@@ -1,6 +1,5 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -8,6 +7,12 @@ import { requireWorkspace } from "@/data/workspace";
 import { requireUser } from "@/data/auth";
 import { revalidateWorkspace } from "@/lib/revalidate-workspace";
 import { isThemeId } from "@/domain/themes";
+import {
+  clearWorkspaceCookie,
+  LOCATION_COOKIE,
+  ORGANIZATION_COOKIE,
+  setWorkspaceCookie,
+} from "@/lib/workspace-cookies";
 
 export type SettingsState = {
   message?: string;
@@ -45,14 +50,8 @@ export async function selectOrganization(formData: FormData) {
     .eq("organization_id", id)
     .single();
   if (!data) throw new Error("Workspace not found.");
-  (await cookies()).set("bar-organization", id, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 365,
-  });
-  (await cookies()).delete("bar-location");
+  await setWorkspaceCookie(ORGANIZATION_COOKIE, id);
+  await clearWorkspaceCookie(LOCATION_COOKIE);
   revalidateWorkspace();
 }
 
@@ -61,13 +60,7 @@ export async function selectLocation(formData: FormData) {
   const id = String(formData.get("locationId"));
   if (!locations.some((location) => location.id === id))
     throw new Error("Location not found.");
-  (await cookies()).set("bar-location", id, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 365,
-  });
+  await setWorkspaceCookie(LOCATION_COOKIE, id);
   revalidateWorkspace();
 }
 
@@ -99,12 +92,7 @@ export async function addLocation(
       error: true,
       message: "Could not add location. Check its name and timezone.",
     };
-  (await cookies()).set("bar-location", data, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-  });
+  await setWorkspaceCookie(LOCATION_COOKIE, data);
   revalidateWorkspace();
   return { message: "Location created and selected." };
 }
@@ -181,13 +169,8 @@ export async function acceptInvitation(
       message:
         "Invitation is expired, already used, or for a different email. Verify your account email before accepting.",
     };
-  (await cookies()).set("bar-organization", data, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-  });
-  (await cookies()).delete("bar-location");
+  await setWorkspaceCookie(ORGANIZATION_COOKIE, data);
+  await clearWorkspaceCookie(LOCATION_COOKIE);
   revalidateWorkspace();
   return {
     message: "Invitation accepted. Open the dashboard to enter the workspace.",

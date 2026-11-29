@@ -1,9 +1,12 @@
 import "server-only";
 
 import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
 
 import { createClient } from "@/lib/supabase/server";
+import {
+  ORGANIZATION_COOKIE,
+  readWorkspaceCookie,
+} from "@/lib/workspace-cookies";
 
 export async function requireUser() {
   const supabase = await createClient();
@@ -24,7 +27,7 @@ export async function getMembership(userId: string) {
     .order("created_at");
 
   if (error) throw new Error("Unable to load organization membership.");
-  const selected = (await cookies()).get("bar-organization")?.value;
+  const selected = await readWorkspaceCookie(ORGANIZATION_COOKIE);
   return (
     data?.find((item) => item.organization_id === selected) ?? data?.[0] ?? null
   );
