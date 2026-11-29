@@ -130,7 +130,7 @@ export async function createInventoryProduct(
           : "Check the units and quantities.",
     };
   }
-  const { data: productId, error } = await supabase.rpc(
+  const { error } = await supabase.rpc(
     "create_inventory_product",
     {
       target_organization_id: membership.organization_id,
@@ -144,26 +144,12 @@ export async function createInventoryProduct(
       opening_quantity: quantities.openingQuantity,
       product_reorder_point: quantities.reorderPoint,
       product_target_stock: quantities.targetStock,
+      product_image_url: result.data.imageUrl,
     },
   );
 
   if (error) {
     return { status: "error", message: "Could not add this branded product." };
-  }
-
-  if (result.data.imageUrl) {
-    const { error: imageError } = await supabase
-      .from("inventory_products")
-      .update({ image_url: result.data.imageUrl })
-      .eq("id", productId)
-      .eq("organization_id", membership.organization_id);
-
-    if (imageError) {
-      return {
-        status: "error",
-        message: "Product was added, but its image URL could not be saved.",
-      };
-    }
   }
 
   revalidateWorkspace();
