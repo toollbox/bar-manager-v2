@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { revalidateWorkspace } from "@/lib/revalidate-workspace";
 
-import { getMembership, requireUser } from "@/data/auth";
+import { MANAGER_ROLES, requireRole } from "@/data/auth";
 import { getIngredientUnit, getProductMeasurement } from "@/data/measurement";
 import {
   canonicalUnit,
@@ -26,14 +26,7 @@ export type InventoryFormState = {
 };
 
 async function requireInventoryManager() {
-  const { supabase, userId } = await requireUser();
-  const membership = await getMembership(userId);
-
-  if (!membership || !["owner", "manager"].includes(membership.role)) {
-    throw new Error("You do not have permission to manage inventory.");
-  }
-
-  return { supabase, membership };
+  return requireRole(MANAGER_ROLES, "manage inventory");
 }
 
 export async function createIngredient(

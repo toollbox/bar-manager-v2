@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { getMembership, requireUser } from "@/data/auth";
+import { ALL_ROLES, requireRole } from "@/data/auth";
 import { revalidateWorkspace } from "@/lib/revalidate-workspace";
 
 export type ProductionState = {
@@ -44,10 +44,8 @@ export async function makeCocktail(
       message: "Check the quantity and product selections.",
     };
 
-  const { supabase, userId } = await requireUser();
-  const membership = await getMembership(userId);
-  if (!membership)
-    return { status: "error", message: "Organization membership is required." };
+  // Every role, including bartenders, may record drinks; the database enforces membership.
+  const { supabase, membership } = await requireRole(ALL_ROLES, "make drinks");
 
   const { error } = await supabase.rpc("make_cocktail", {
     target_organization_id: membership.organization_id,

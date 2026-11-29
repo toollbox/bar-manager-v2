@@ -29,3 +29,24 @@ export async function getMembership(userId: string) {
     data?.find((item) => item.organization_id === selected) ?? data?.[0] ?? null
   );
 }
+
+export type AppRole = "owner" | "manager" | "bartender";
+
+/**
+ * Server-action guard: signs the user in, loads their active membership and
+ * requires one of `roles`. Throws if the user is not allowed, so call it only
+ * after validating input. The database functions enforce the same roles.
+ */
+export async function requireRole(roles: readonly AppRole[], action: string) {
+  const { supabase, userId } = await requireUser();
+  const membership = await getMembership(userId);
+
+  if (!membership || !roles.includes(membership.role as AppRole)) {
+    throw new Error(`You do not have permission to ${action}.`);
+  }
+
+  return { supabase, userId, membership };
+}
+
+export const MANAGER_ROLES: readonly AppRole[] = ["owner", "manager"];
+export const ALL_ROLES: readonly AppRole[] = ["owner", "manager", "bartender"];

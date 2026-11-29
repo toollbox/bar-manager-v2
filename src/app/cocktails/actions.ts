@@ -2,7 +2,7 @@
 
 import { revalidateWorkspace } from "@/lib/revalidate-workspace";
 
-import { getMembership, requireUser } from "@/data/auth";
+import { MANAGER_ROLES, requireRole } from "@/data/auth";
 import { cocktailSchema, recipeLineSchema } from "@/domain/cocktails";
 import { getIngredientUnit } from "@/data/measurement";
 import { toBaseQuantity } from "@/domain/units";
@@ -14,12 +14,7 @@ export type CocktailFormState = {
 };
 
 async function requireRecipeManager() {
-  const { supabase, userId } = await requireUser();
-  const membership = await getMembership(userId);
-  if (!membership || !["owner", "manager"].includes(membership.role)) {
-    throw new Error("You do not have permission to manage recipes.");
-  }
-  return { supabase, membership };
+  return requireRole(MANAGER_ROLES, "manage recipes");
 }
 
 function cocktailInput(formData: FormData) {
