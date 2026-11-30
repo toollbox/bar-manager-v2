@@ -147,6 +147,85 @@ sign-ups briefly or invite the person instead.
 The integration suite (`npm run test:integration`) asserts that the local Data
 API cap is exactly 1000 rows and that `fetchAll` pages past it.
 
+## Deploying
+
+The app runs on Vercel (the web app) and a hosted Supabase project (database,
+accounts, image storage). Both are connected to this repository: every push to
+`main` on GitHub is built and published by Vercel automatically.
+
+### First deployment
+
+1. In Supabase (**Project Settings → API Keys**), copy the project URL and the
+   **publishable** key. Never use the secret key in the app or on Vercel.
+2. In Vercel, choose **Add New → Project**, import this repository, and keep the
+   Next.js defaults. Add two environment variables before the first deploy:
+   `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. If the
+   build complains about Node, set **Project Settings → General → Node.js
+   Version** to 24.x.
+3. In Supabase **Authentication → URL Configuration**, set **Site URL** to the
+   Vercel address and add it, followed by `/**`, under **Redirect URLs**.
+4. Sign in, then close sign-ups if you do not want strangers creating accounts
+   (see "Closing sign-ups" above).
+
+### Deploying an update
+
+1. Check the change locally:
+
+   ```bash
+   npm run lint
+   npm run typecheck
+   npm test
+   ```
+
+2. If it adds a database migration (a new file in `supabase/migrations/`), apply
+   it to the hosted project **before** pushing the code, so the new code never
+   runs against tables or functions that do not exist yet:
+
+   ```bash
+   npx supabase db push --dry-run   # lists what will be applied
+   npx supabase db push
+   ```
+
+   The project must be linked first (`npx supabase login`, then
+   `npx supabase link --project-ref <ref>`); the link is stored in the ignored
+   `supabase/.temp` folder.
+
+3. Commit and push:
+
+   ```bash
+   git push origin main
+   ```
+
+4. Watch **Deployments** in the Vercel project. When the latest one shows
+   **Ready**, it is live at the same address, with no settings to redo.
+
+To try a change first, push it to another branch. Vercel builds a separate
+preview address for it. Previews share the same Supabase project and data as the
+live app, so do not test destructive changes there.
+
+### Rolling back
+
+In Vercel, open **Deployments**, pick the last good one and choose **Promote to
+Production** (or **Instant Rollback**). This only reverts the code; database
+migrations stay applied. Keep migrations backward-compatible: add tables,
+columns and functions rather than renaming or dropping them in the same release.
+
+### Things to remember
+
+- Changing an environment variable on Vercel needs a redeploy (the three-dot
+  menu on the latest deployment, then **Redeploy**). `NEXT_PUBLIC_` values are
+  baked in at build time.
+- The repository is public, so every push is public immediately. Never commit
+  `.env.local` or Supabase's secret key.
+- The hosted database holds real data. Do not run `supabase db reset --linked`;
+  it erases everything.
+- Unpushed local commits are not deployed. `git status -sb` shows whether you
+  are ahead of `origin/main`.
+- Free-plan limits apply: Supabase pauses a project after about a week without
+  activity and the free plan has no automatic backups, so export your data now
+  and then (`npx supabase db dump --linked -f backup.sql`). Vercel's Hobby plan
+  is for personal, non-commercial use.
+
 ## Validation
 
 ```bash
