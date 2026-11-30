@@ -1,0 +1,149 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { fakeQuery, formData, OTHER_UUID, UUID } from "@/test/supabase-fake";
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/revalidate-workspace", () => ({ revalidateWorkspace: vi.fn() }));
+
+const setCookie = vi.fn();
+const clearCookie = vi.fn();
+vi.mock("@/lib/workspace-cookies", () => ({
+  LOCATION_COOKIE: "bar-location",
+  ORGANIZATION_COOKIE: "bar-organization",
+  setWorkspaceCookie: (...args: unknown[]) => setCookie(...args),
+  clearWorkspaceCookie: (...args: unknown[]) => clearCookie(...args),
+}));
+
+const workspace = {
+  role: "owner",
+  from: vi.fn(),
+  rpc: vi.fn(),
+  locations: [{ id: UUID, name: "Main", timezone: "UTC" }],
+};
+vi.mock("@/data/workspace", () => ({
+  requireWorkspace: async () => ({
+    supabase: { from: workspace.from, rpc: workspace.rpc },
+    membership: { organization_id: OTHER_UUID, role: workspace.role },
+    locations: workspace.locations,
+  }),
+}));
+vi.mock("@/data/auth", () => ({
+  requireUser: async () => ({
+    supabase: { from: workspace.from, rpc: workspace.rpc },
+    userId: UUID,
+  }),
+}));
+
+import {
+  addLocation,
+  revokeInvitation,
+  selectLocation,
+  selectOrganization,
+} from "./actions";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  workspace.role = "owner";
+});
+
+describe("revokeInvitation", () => {
+  it("rejects non-owners without touching the database", async () => {
+    workspace.role = "manager";
+    const result = await revokeInvitation({}, formData({ invitationId: UUID }));
+    expect(result.error).toBe(true);
+    expect(workspace.from).not.toHaveBeenCalled();
+  });
+
+  it("rejects an invalid id", async () => {
+    const result = await revokeInvitation({}, formData({ invitationId: "x" }));
+    expect(result).toMatchObject({ error: true, message: "Invalid invitation." });
+    expect(workspace.from).not.toHaveBeenCalled();
+  });
+
+  it("deletes only pending invitations in the owner's organization", async () => {
+    const q = fakeQuery({ data: [{ id: UUID }], error: null });
+    workspace.from.mockReturnValue(q.query);
+    const result = await revokeInvitation({}, formData({ invitationId: UUID }));
+    expect(result).toEqual({ message: "Invitation revoked." });
+    expect(workspace.from).toHaveBeenCalledWith("organization_invitations");
+    expect(q.called("delete")).toBe(true);
+    expect(q.calls).toContainEqual(["eq", ["id", UUID]]);
+    expect(q.calls).toContainEqual(["eq", ["organization_id", OTHER_UUID]]);
+    expect(q.calls).toContainEqual(["is", ["accepted_at", null]]);
+  });
+
+  it("reports an error when nothing matched (already used or other org)", async () => {
+    workspace.from.mockReturnValue(fakeQuery({ data: [], error: null }).query);
+    const result = await revokeInvitation({}, formData({ invitationId: UUID }));
+    expect(result.error).toBe(true);
+  });
+});
+
+describe("selectLocation", () => {
+  it("sets the cookie for a known location", async () => {
+    await selectLocation(formData({ locationId: UUID }));
+    expect(setCookie).toHaveBeenCalledWith("bar-location", UUID);
+  });
+
+  it("ignores an unknown location instead of throwing", async () => {
+    await expect(
+      selectLocation(formData({ locationId: OTHER_UUID })),
+    ).resolves.toBeUndefined();
+    expect(setCookie).not.toHaveBeenCalled();
+  });
+});
+
+describe("selectOrganization", () => {
+  it("ignores a non-uuid id without querying", async () => {
+    await selectOrganization(formData({ organizationId: "nope" }));
+    expect(workspace.from).not.toHaveBeenCalled();
+    expect(setCookie).not.toHaveBeenCalled();
+  });
+
+  it("ignores an organization the user does not belong to", async () => {
+    workspace.from.mockReturnValue(fakeQuery({ data: null, error: null }).query);
+    await selectOrganization(formData({ organizationId: UUID }));
+    expect(setCookie).not.toHaveBeenCalled();
+  });
+
+  it("selects a member organization and resets the location", async () => {
+    workspace.from.mockReturnValue(
+      fakeQuery({ data: { organization_id: UUID }, error: null }).query,
+    );
+    await selectOrganization(formData({ organizationId: UUID }));
+    expect(setCookie).toHaveBeenCalledWith("bar-organization", UUID);
+    expect(clearCookie).toHaveBeenCalledWith("bar-location");
+  });
+});
+
+describe("addLocation", () => {
+  it("rejects non-owners", async () => {
+    workspace.role = "manager";
+    const result = await addLocation(
+      {},
+      formData({ name: "Uptown", timezone: "UTC" }),
+    );
+    expect(result.message).toBe("Only owners can add locations.");
+    expect(workspace.rpc).not.toHaveBeenCalled();
+  });
+
+  it("rejects a blank timezone before calling the database", async () => {
+    const result = await addLocation(
+      {},
+      formData({ name: "Uptown", timezone: "   " }),
+    );
+    expect(result.error).toBe(true);
+    expect(workspace.rpc).not.toHaveBeenCalled();
+  });
+
+  it("creates and selects the location", async () => {
+    workspace.rpc.mockResolvedValue({ data: OTHER_UUID, error: null });
+    const result = await addLocation(
+      {},
+      formData({ name: "Uptown", timezone: "America/Chicago" }),
+    );
+    expect(result.message).toBe("Location created and selected.");
+    expect(setCookie).toHaveBeenCalledWith("bar-location", OTHER_UUID);
+  });
+});
