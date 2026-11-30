@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
+import { fetchAll } from "../src/data/paginate.ts";
 
 // Local-only fixtures. Credentials stay in memory and are never logged.
 export function localClients() {
@@ -489,6 +490,41 @@ export async function runIntegration() {
     assert.equal(results.filter((r) => !r.error).length, 1);
     assert.equal(await balance(), 0);
     console.log("PASS: competing pours cannot oversell the last serving");
+
+    // PostgREST caps responses at max_rows (1000); fetchAll must page past it.
+    const bulk = 1250;
+    const inserted = await f.admin.from("ingredients").insert(
+      Array.from({ length: bulk }, (_, index) => ({
+        organization_id: org,
+        name: `Bulk ingredient ${String(index).padStart(4, "0")}`,
+        category: "Bulk",
+        base_unit: "ml",
+      })),
+    );
+    assert.equal(inserted.error, null);
+    const plain = await api
+      .from("ingredients")
+      .select("id")
+      .eq("organization_id", org)
+      .eq("category", "Bulk");
+    assert.equal(plain.error, null);
+    assert.equal(plain.data.length, 1000, "a plain select is capped at max_rows");
+    const paged = await fetchAll((from, to) =>
+      api
+        .from("ingredients")
+        .select("id, name")
+        .eq("organization_id", org)
+        .eq("category", "Bulk")
+        .order("name")
+        .order("id")
+        .range(from, to),
+    );
+    assert.equal(paged.error, null);
+    assert.equal(paged.data.length, bulk);
+    assert.equal(new Set(paged.data.map((row) => row.id)).size, bulk);
+    assert.equal(paged.data[0].name, "Bulk ingredient 0000");
+    assert.equal(paged.data[bulk - 1].name, `Bulk ingredient ${bulk - 1}`);
+    console.log("PASS: fetchAll returns every row past the 1000-row API cap");
   } finally {
     await f.cleanup();
     console.log("Temporary test accounts and stock removed.");
