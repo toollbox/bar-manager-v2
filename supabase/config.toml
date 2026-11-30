@@ -15,6 +15,8 @@ schemas = ["public", "graphql_public"]
 extra_search_path = ["public", "extensions"]
 # The maximum number of rows returns from a view, table, or stored procedure. Limits payload size
 # for accidental or malicious requests.
+# The app's fetchAll() helper (src/data/paginate.ts) assumes pages of 1000 rows, so this must not
+# be lowered here or on a hosted project; see "Hosted Supabase checklist" in the README.
 max_rows = 1000
 # Controls whether new tables, views, sequences and functions created in the `public` schema by
 # `postgres` are reachable through the Data API roles (`anon`, `authenticated`, `service_role`)
@@ -222,6 +224,8 @@ enable_signup = true
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
 # If enabled, users need to confirm their email address before signing in.
+# Off for local development and tests only. A hosted project must turn this on: accept_invitation
+# requires a confirmed email. See "Hosted Supabase checklist" in the README.
 enable_confirmations = false
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
 secure_password_change = false

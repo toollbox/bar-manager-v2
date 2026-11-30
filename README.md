@@ -113,6 +113,24 @@ The local API runs at `http://127.0.0.1:54321`. To inspect service status and lo
 credentials, run `npx supabase status`. The application reads its local API URL
 and publishable key from the ignored `.env.local` file.
 
+## Hosted Supabase checklist
+
+`supabase/config.toml` configures the local stack only. Do not run
+`supabase config push` against a hosted project with it as-is: local
+confirmations are off for testing and would be pushed too. Set these in the
+hosted project's dashboard and re-check them after any settings change:
+
+| Setting (dashboard location)                     | Required value  | Why                                                                                                                                  |
+| ------------------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Authentication → Sign In / Providers → Email: **Confirm email** | On              | `accept_invitation` only accepts a confirmed email address. Locally this is off, so users are auto-confirmed.                        |
+| Authentication → Sign In / Providers: **Minimum password length** | 8 or more       | The app enforces 8 characters and a letter and a digit; the project should not be looser.                                            |
+| Project Settings → Data API: **Max rows**        | 1000            | `fetchAll` ([src/data/paginate.ts](src/data/paginate.ts)) treats a page shorter than 1000 rows as the last one. A lower cap would silently drop rows. |
+| Authentication → URL Configuration: **Site URL** | the app's URL   | Confirmation and invitation emails link back to it.                                                                                  |
+| Migrations                                       | all applied     | Run `supabase db push` for the linked project; the latest is `20261113184000_create_product_with_image.sql`.                         |
+
+The integration suite (`npm run test:integration`) asserts that the local Data
+API cap is exactly 1000 rows and that `fetchAll` pages past it.
+
 ## Validation
 
 ```bash
