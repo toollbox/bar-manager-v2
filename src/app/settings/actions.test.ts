@@ -39,6 +39,7 @@ import {
   addLocation,
   revokeInvitation,
   selectLocation,
+  setSignupsEnabled,
   selectOrganization,
 } from "./actions";
 
@@ -77,6 +78,36 @@ describe("revokeInvitation", () => {
     workspace.from.mockReturnValue(fakeQuery({ data: [], error: null }).query);
     const result = await revokeInvitation({}, formData({ invitationId: UUID }));
     expect(result.error).toBe(true);
+  });
+});
+
+describe("setSignupsEnabled", () => {
+  it("passes the requested value to the database function", async () => {
+    workspace.rpc.mockResolvedValue({ data: false, error: null });
+    const result = await setSignupsEnabled({}, formData({ enabled: "false" }));
+    expect(workspace.rpc).toHaveBeenCalledWith("set_signups_enabled", {
+      enabled: false,
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.message).toMatch(/closed/i);
+  });
+
+  it("treats anything other than 'true' as closing sign-ups", async () => {
+    workspace.rpc.mockResolvedValue({ data: false, error: null });
+    await setSignupsEnabled({}, formData({ enabled: "yes" }));
+    expect(workspace.rpc).toHaveBeenCalledWith("set_signups_enabled", {
+      enabled: false,
+    });
+  });
+
+  it("reports the database's refusal for non-admins", async () => {
+    workspace.rpc.mockResolvedValue({
+      data: null,
+      error: { message: "Only an instance admin can change sign-up settings" },
+    });
+    const result = await setSignupsEnabled({}, formData({ enabled: "true" }));
+    expect(result.error).toBe(true);
+    expect(result.message).toMatch(/instance admin/i);
   });
 });
 

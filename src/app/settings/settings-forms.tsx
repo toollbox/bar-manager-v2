@@ -8,6 +8,7 @@ import {
   changeMember,
   createInvitation,
   revokeInvitation,
+  setSignupsEnabled,
   type SettingsState,
 } from "./actions";
 
@@ -158,6 +159,31 @@ export function RevokeInvitationForm({ invitationId }: { invitationId: string })
       >
         Revoke
       </button>
+      <Feedback state={state} />
+    </form>
+  );
+}
+export function SignupAccessForm({ enabled }: { enabled: boolean }) {
+  const [state, action, pending] = useActionState(
+    setSignupsEnabled,
+    {} as SettingsState,
+  );
+  return (
+    <form action={action}>
+      <input name="enabled" type="hidden" value={String(!enabled)} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm">
+          Sign-ups are{" "}
+          <strong>{enabled ? "open to anyone" : "invitation-only"}</strong>
+        </p>
+        <button
+          aria-pressed={enabled}
+          className={button}
+          disabled={pending}
+        >
+          {enabled ? "Close sign-ups" : "Open sign-ups"}
+        </button>
+      </div>
       <Feedback state={state} />
     </form>
   );

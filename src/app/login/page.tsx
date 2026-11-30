@@ -10,6 +10,10 @@ export default async function LoginPage() {
 
   if (data?.claims.sub) redirect("/");
 
+  // Unknown (RPC error) counts as open, so the form never hides sign-up wrongly.
+  const { data: signupsEnabled } = await supabase.rpc("signups_enabled");
+  const signupsOpen = signupsEnabled !== false;
+
   return (
     <main className="grid min-h-screen bg-background lg:grid-cols-[1.05fr_0.95fr]">
       <section className="relative hidden overflow-hidden bg-hero p-12 text-hero-foreground lg:flex lg:flex-col lg:justify-between">
@@ -50,7 +54,7 @@ export default async function LoginPage() {
           <p className="mb-8 mt-2 text-muted-foreground">
             Sign in or create the owner account for your bar.
           </p>
-          <AuthForm />
+          <AuthForm signupsOpen={signupsOpen} />
         </div>
       </section>
     </main>

@@ -8,6 +8,7 @@ import {
   LocationForm,
   MemberForm,
   RevokeInvitationForm,
+  SignupAccessForm,
 } from "./settings-forms";
 
 export default async function SettingsPage() {
@@ -29,6 +30,13 @@ export default async function SettingsPage() {
     : { data: [], error: null };
   if (invitationsError) throw new Error("Unable to load invitations.");
   const currentTheme = await getCurrentTheme();
+  const [adminResult, signupsResult] = await Promise.all([
+    supabase.rpc("is_instance_admin"),
+    supabase.rpc("signups_enabled"),
+  ]);
+  if (adminResult.error || signupsResult.error)
+    throw new Error("Unable to load sign-up settings.");
+  const instanceAdmin = adminResult.data === true;
   return (
     <main className="min-h-screen bg-background">
       <WorkspaceNav />
@@ -98,6 +106,17 @@ export default async function SettingsPage() {
             </div>
           ) : null}
         </section>
+        {instanceAdmin ? (
+          <section className="rounded-2xl border border-border bg-surface p-6">
+            <h2 className="font-semibold">Account access</h2>
+            <p className="mb-4 mt-1 text-sm text-muted-foreground">
+              When sign-ups are closed, nobody can create an account unless you
+              have invited their email address above. Your own account and
+              existing members are not affected.
+            </p>
+            <SignupAccessForm enabled={signupsResult.data === true} />
+          </section>
+        ) : null}
         <section className="rounded-2xl border border-border bg-surface p-6">
           <h2 className="mb-4 font-semibold">Locations</h2>
           <ul className="mb-5 space-y-2 text-sm">

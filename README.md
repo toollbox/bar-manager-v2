@@ -128,6 +128,22 @@ hosted project's dashboard and re-check them after any settings change:
 | Authentication → URL Configuration: **Site URL** | the app's URL   | Confirmation and invitation emails link back to it.                                                                                  |
 | Migrations                                       | all applied     | Run `supabase db push` for the linked project; the latest is `20261113184000_create_product_with_image.sql`.                         |
 
+### Closing sign-ups
+
+Open sign-ups let strangers create their own (separate) workspace and use your
+database and storage quota. Close them from the app instead of the dashboard:
+**Settings → Account access → Close sign-ups**. It is visible only to an
+instance admin: the first account ever created, or the earliest account that
+existed when migration `20261129180000_signup_control.sql` was applied. Other
+people can be added by inviting their email under **Settings → Team members**;
+they then create their account with that exact address.
+
+Keep **Allow new users to sign up** switched on in the Supabase dashboard. The
+closing is enforced by a database trigger on `auth.users`, which also covers
+direct calls to the Supabase API, not just the app's form. While sign-ups are
+closed, creating a user from the dashboard's **Add user** is blocked too: open
+sign-ups briefly or invite the person instead.
+
 The integration suite (`npm run test:integration`) asserts that the local Data
 API cap is exactly 1000 rows and that `fetchAll` pages past it.
 

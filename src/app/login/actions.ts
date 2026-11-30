@@ -52,14 +52,22 @@ export async function signup(
 
   if (error) {
     // Show only known-safe feedback; raw messages can reveal whether an email is registered.
-    return {
-      message:
-        error.code === "weak_password"
-          ? "Choose a stronger password."
-          : error.code?.startsWith("over_")
-            ? "Too many attempts. Please wait a few minutes and try again."
-            : "We could not create your account. Please try again.",
-    };
+    if (error.code === "weak_password")
+      return { message: "Choose a stronger password." };
+    if (error.code?.startsWith("over_"))
+      return {
+        message: "Too many attempts. Please wait a few minutes and try again.",
+      };
+    // The sign-up trigger rejects uninvited emails with a generic server error.
+    // Checking the public flag (rather than the email) avoids revealing which
+    // addresses have invitations.
+    const { data: signupsEnabled } = await supabase.rpc("signups_enabled");
+    if (signupsEnabled === false)
+      return {
+        message:
+          "Sign-ups are by invitation only. Use the email address you were invited with.",
+      };
+    return { message: "We could not create your account. Please try again." };
   }
 
   if (!data.session) {

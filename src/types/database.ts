@@ -408,6 +408,15 @@ isOneToOne: false
 "has_organization_role":
 { Args: { "allowed_roles": (Database["public"]['Enums']["app_role"])[],"target_organization_id": string }; Returns: boolean
                            },
+"is_instance_admin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"set_signups_enabled":
+{ Args: { "enabled": boolean }; Returns: boolean
+                           },
+"signups_enabled":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "is_organization_member":
 { Args: { "target_organization_id": string }; Returns: boolean
                            },

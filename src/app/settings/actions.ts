@@ -40,6 +40,28 @@ export async function saveTheme(
   return { message: "Theme saved." };
 }
 
+export async function setSignupsEnabled(
+  _state: SettingsState,
+  formData: FormData,
+): Promise<SettingsState> {
+  const { supabase } = await requireUser();
+  const enabled = formData.get("enabled") === "true";
+  // The database function checks that the caller is an instance admin.
+  const { error } = await supabase.rpc("set_signups_enabled", { enabled });
+  if (error)
+    return {
+      error: true,
+      message: "Only the instance admin can change sign-up settings.",
+    };
+  revalidatePath("/settings");
+  revalidatePath("/login");
+  return {
+    message: enabled
+      ? "Sign-ups are open: anyone can create an account."
+      : "Sign-ups are closed: only people you have invited can create an account.",
+  };
+}
+
 export async function selectOrganization(formData: FormData) {
   const { supabase, userId } = await requireUser();
   const parsed = z.uuid().safeParse(formData.get("organizationId"));

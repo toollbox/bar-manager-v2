@@ -12,7 +12,7 @@ function FieldError({ errors }: { errors?: string[] }) {
   return <p className="mt-1.5 text-sm text-danger">{errors[0]}</p>;
 }
 
-export function AuthForm() {
+export function AuthForm({ signupsOpen = true }: { signupsOpen?: boolean }) {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const action = mode === "login" ? login : signup;
   const [state, formAction, pending] = useActionState(action, initialState);
@@ -98,7 +98,9 @@ export function AuthForm() {
 
       {mode === "signup" ? (
         <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">
-          Use at least 8 characters with a letter and a number.
+          {signupsOpen
+            ? "Use at least 8 characters with a letter and a number."
+            : "Sign-ups are by invitation only. Use the email address you were invited with, and at least 8 characters with a letter and a number."}
         </p>
       ) : null}
     </div>

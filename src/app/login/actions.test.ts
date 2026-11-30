@@ -11,15 +11,19 @@ vi.mock("next/navigation", () => ({
 }));
 
 const signUp = vi.fn();
+const rpc = vi.fn();
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ auth: { signUp } }),
+  createClient: async () => ({ auth: { signUp }, rpc }),
 }));
 
 import { signup } from "./actions";
 
 const valid = { email: "new@example.com", password: "Passw0rd!x" };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  rpc.mockResolvedValue({ data: true, error: null });
+});
 
 describe("signup", () => {
   it("validates before calling Supabase", async () => {
@@ -38,6 +42,29 @@ describe("signup", () => {
       "We could not create your account. Please try again.",
     );
     expect(result.message).not.toMatch(/registered|exists/i);
+  });
+
+  it("explains that sign-up is invitation-only when it is closed", async () => {
+    rpc.mockResolvedValue({ data: false, error: null });
+    signUp.mockResolvedValue({
+      data: {},
+      error: { code: "unexpected_failure", message: "Database error saving new user" },
+    });
+    const result = await signup({}, formData(valid));
+    expect(rpc).toHaveBeenCalledWith("signups_enabled");
+    expect(result.message).toMatch(/invitation only/i);
+    expect(result.message).not.toMatch(/database/i);
+  });
+
+  it("still reports weak passwords when sign-up is closed", async () => {
+    rpc.mockResolvedValue({ data: false, error: null });
+    signUp.mockResolvedValue({
+      data: {},
+      error: { code: "weak_password", message: "x" },
+    });
+    expect((await signup({}, formData(valid))).message).toBe(
+      "Choose a stronger password.",
+    );
   });
 
   it("explains weak passwords and rate limits", async () => {

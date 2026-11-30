@@ -525,6 +525,92 @@ export async function runIntegration() {
     assert.equal(paged.data[0].name, "Bulk ingredient 0000");
     assert.equal(paged.data[bulk - 1].name, `Bulk ingredient ${bulk - 1}`);
     console.log("PASS: fetchAll returns every row past the 1000-row API cap");
+
+    // Instance-wide sign-up control, enforced by a trigger on auth.users.
+    const original = await f.admin
+      .from("app_settings")
+      .select("signups_enabled")
+      .single();
+    assert.equal(original.error, null);
+    const createdUsers = [];
+    try {
+      const password = () => `Test1-${randomUUID()}`;
+      const signUp = async (email) => {
+        const result = await localClients().client().auth.signUp({
+          email,
+          password: password(),
+        });
+        if (result.data?.user) createdUsers.push(result.data.user.id);
+        return result;
+      };
+      const makeAdmin = await f.admin
+        .from("instance_admins")
+        .upsert(
+          { user_id: f.owner.id },
+          { onConflict: "user_id", ignoreDuplicates: true },
+        );
+      assert.equal(makeAdmin.error, null);
+      const member = await f.user();
+      assert.equal(
+        (await member.api.rpc("is_instance_admin")).data,
+        false,
+        "a regular account is not an instance admin",
+      );
+      assert.equal((await f.owner.api.rpc("is_instance_admin")).data, true);
+      assert.ok(
+        (await member.api.rpc("set_signups_enabled", { enabled: false })).error,
+        "non-admins cannot change the setting",
+      );
+      assert.ok(
+        (await localClients().client().rpc("set_signups_enabled", { enabled: false }))
+          .error,
+        "signed-out callers cannot change the setting",
+      );
+
+      // Open (the default): anyone can register.
+      assert.equal((await f.owner.api.rpc("set_signups_enabled", { enabled: true })).error, null);
+      const open = await signUp(`open-${randomUUID()}@example.com`);
+      assert.equal(open.error, null);
+
+      // Closed: uninvited emails are rejected, the flag is publicly readable.
+      assert.equal((await f.owner.api.rpc("set_signups_enabled", { enabled: false })).error, null);
+      assert.equal((await localClients().client().rpc("signups_enabled")).data, false);
+      assert.ok((await signUp(`uninvited-${randomUUID()}@example.com`)).error);
+
+      // Closed: a pending invitation lets exactly that email register.
+      const invitedEmail = `invited-${randomUUID()}@example.com`;
+      const invite = await f.owner.api
+        .from("organization_invitations")
+        .insert({ organization_id: org, email: invitedEmail, role: "bartender" });
+      assert.equal(invite.error, null);
+      const invited = await signUp(invitedEmail.toUpperCase());
+      assert.equal(invited.error, null, "invitation matches case-insensitively");
+      assert.ok((await signUp(`other-${randomUUID()}@example.com`)).error);
+
+      // Closed: expired invitations do not count.
+      const expiredEmail = `expired-${randomUUID()}@example.com`;
+      const expired = await f.admin.from("organization_invitations").insert({
+        organization_id: org,
+        email: expiredEmail,
+        role: "bartender",
+        expires_at: new Date(Date.now() - 60_000).toISOString(),
+      });
+      assert.equal(expired.error, null);
+      assert.ok((await signUp(expiredEmail)).error);
+
+      // Reopening restores normal registration.
+      assert.equal((await f.owner.api.rpc("set_signups_enabled", { enabled: true })).error, null);
+      assert.equal((await signUp(`reopened-${randomUUID()}@example.com`)).error, null);
+      console.log(
+        "PASS: sign-up control blocks uninvited accounts, allows invited emails, and is admin-only",
+      );
+    } finally {
+      await f.admin
+        .from("app_settings")
+        .update({ signups_enabled: original.data.signups_enabled })
+        .eq("singleton", true);
+      for (const id of createdUsers) await f.admin.auth.admin.deleteUser(id);
+    }
   } finally {
     await f.cleanup();
     console.log("Temporary test accounts and stock removed.");
