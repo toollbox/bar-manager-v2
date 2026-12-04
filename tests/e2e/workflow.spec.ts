@@ -1,7 +1,12 @@
 import { test, expect } from "@playwright/test";
 // The local fixture creates an isolated organization and removes it afterward.
 import { fixture } from "../../scripts/test-local.mjs";
-import { drinkPanel, openDrink, openRecipe } from "./helpers";
+import {
+  drinkPanel,
+  openDrink,
+  openInventorySections,
+  openRecipe,
+} from "./helpers";
 
 test("owner can load stock, edit targets, pour, preserve history, and switch locations", async ({
   page,
@@ -20,6 +25,7 @@ test("owner can load stock, edit targets, pour, preserve history, and switch loc
     await expect(page.getByText(/Starter bar loaded/)).toBeVisible();
 
     await page.goto("/inventory");
+    await openInventorySections(page);
     const smirnoff = page
       .getByRole("row")
       .filter({ hasText: "Smirnoff No. 21 Vodka" });
@@ -116,6 +122,7 @@ test("owner can load stock, edit targets, pour, preserve history, and switch loc
       .click();
     await expect(purchase).toHaveCount(0);
     await page.goto("/inventory");
+    await openInventorySections(page);
     await expect(smirnoff.getByText(/3,700 ml/).first()).toBeVisible();
     await smirnoff.getByText("Edit product & stock targets").click();
     page.once("dialog", (dialog) => dialog.accept());
@@ -161,7 +168,9 @@ test("owner can load stock, edit targets, pour, preserve history, and switch loc
       .getByLabel("Current location", { exact: true })
       .selectOption(f.location);
     // Choosing a location switches right away; there is no separate button.
-    await expect(page.getByRole("button", { name: "Switch", exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Switch", exact: true }),
+    ).toHaveCount(0);
     await expect(page.getByText("6 of 6 available")).toBeVisible();
   } finally {
     await f.cleanup();
@@ -313,6 +322,7 @@ test("invited bartender can join and pour but cannot manage stock or team", asyn
     await page.getByRole("button", { name: "Join workspace" }).click();
     await expect(page).toHaveURL(/dashboard/);
     await page.goto("/inventory");
+    await openInventorySections(page);
     await expect(
       page.getByRole("button", { name: "Create ingredient" }),
     ).toHaveCount(0);

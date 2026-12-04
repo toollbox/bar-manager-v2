@@ -1,0 +1,48 @@
+"use client";
+
+import { useState } from "react";
+
+import { ScanBarcodeButton } from "@/components/scan-barcode";
+
+type Item = { id: string; label: string; barcode: string | null; due: boolean };
+
+/** Scan a delivered bottle to jump to its line, ready to enter the quantity. */
+export function ScanToFind({ items }: { items: Item[] }) {
+  const [message, setMessage] = useState("");
+
+  function find(barcode: string) {
+    const item = items.find((candidate) => candidate.barcode === barcode);
+    if (!item) {
+      setMessage(
+        "No product has that barcode yet. Add it on the Inventory page.",
+      );
+      return;
+    }
+    const card = item.due
+      ? document.getElementById(`reorder-${item.id}`)
+      : null;
+    if (!card) {
+      setMessage(
+        `${item.label} is not on the reorder list. Record it under Record a stock movement on the Inventory page.`,
+      );
+      return;
+    }
+    setMessage(`Found ${item.label}.`);
+    // Moving to the hash scrolls to the line and lights it up (:target).
+    window.location.hash = `reorder-${item.id}`;
+    card.querySelector<HTMLInputElement>("input:not([type=hidden])")?.focus({
+      preventScroll: true,
+    });
+  }
+
+  return (
+    <div className="mt-6 flex flex-wrap items-center gap-3">
+      <ScanBarcodeButton label="Scan delivery" onBarcode={find} />
+      {message ? (
+        <p aria-live="polite" className="text-sm text-muted-foreground">
+          {message}
+        </p>
+      ) : null}
+    </div>
+  );
+}

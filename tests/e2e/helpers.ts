@@ -13,7 +13,10 @@ export async function openDrink(page: Page, name: string) {
 }
 
 export function drinkPanel(page: Page) {
-  return page.getByRole("complementary", { name: "Drink details", exact: true });
+  return page.getByRole("complementary", {
+    name: "Drink details",
+    exact: true,
+  });
 }
 
 /** The full card of a recipe on the Cocktails page (only the opened one has it). */
@@ -33,4 +36,17 @@ export async function openRecipe(page: Page, name: string) {
   const card = recipeCard(page, name);
   await expect(card).toBeVisible();
   return card;
+}
+
+/**
+ * Opens the collapsed sections of the Inventory page (the add forms, the
+ * lists, stock movement and history). The small "Edit …" panels inside rows
+ * are left alone.
+ */
+export async function openInventorySections(page: Page) {
+  await page.evaluate(() => {
+    for (const section of document.querySelectorAll("details")) {
+      if (section.querySelector(":scope > summary h2")) section.open = true;
+    }
+  });
 }

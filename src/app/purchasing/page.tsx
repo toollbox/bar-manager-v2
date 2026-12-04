@@ -1,6 +1,7 @@
 import { CircleCheck, PackageOpen, ShoppingCart } from "lucide-react";
 
 import { ReceiveForm } from "@/app/purchasing/receive-form";
+import { ScanToFind } from "@/app/purchasing/scan-to-find";
 import { fetchAll } from "@/data/paginate";
 import { getVolumeUnit } from "@/data/volume-unit";
 import { requireWorkspace } from "@/data/workspace";
@@ -18,7 +19,9 @@ export default async function PurchasingPage() {
       fetchAll((from, to) =>
         supabase
           .from("inventory_products")
-          .select("id, ingredient_id, brand, name, bottle_size, stock_unit")
+          .select(
+            "id, ingredient_id, brand, name, bottle_size, stock_unit, barcode",
+          )
           .eq("organization_id", membership.organization_id)
           .eq("is_active", true)
           .order("id")
@@ -123,6 +126,16 @@ export default async function PurchasingPage() {
             <p className="mt-2 text-lg font-semibold">{location.name}</p>
           </div>
         </div>
+        {canReceive ? (
+          <ScanToFind
+            items={rows.map((row) => ({
+              id: row.id,
+              label: `${row.brand} ${row.name}`,
+              barcode: row.barcode,
+              due: row.isLow,
+            }))}
+          />
+        ) : null}
         {lowRows.length === 0 ? (
           <div className="mt-6 rounded-2xl border border-border bg-surface px-6 py-16 text-center">
             <CircleCheck className="mx-auto text-success" size={32} />
@@ -135,7 +148,8 @@ export default async function PurchasingPage() {
           <section className="mt-6 grid gap-4 md:grid-cols-2">
             {lowRows.map((row) => (
               <article
-                className="rounded-2xl border border-border bg-surface p-5"
+                className="scroll-mt-24 rounded-2xl border border-border bg-surface p-5 target:border-accent target:ring-4 target:ring-accent/20"
+                id={`reorder-${row.id}`}
                 key={row.id}
               >
                 <div className="flex items-start justify-between gap-4">

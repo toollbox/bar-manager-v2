@@ -797,6 +797,35 @@ export async function runIntegration() {
     assert.equal(await countRecipes("Foreign"), 0);
     console.log("PASS: a cocktail and its recipe are created together or not at all");
 
+    // A product's barcode is saved on create, and cannot be used twice.
+    const makeProduct = (name, barcode) =>
+      api.rpc("create_inventory_product", {
+        target_organization_id: org,
+        target_location_id: location,
+        target_ingredient_id: ingA.id,
+        product_brand: "Scan Brand",
+        product_name: name,
+        product_stock_unit: "ml",
+        ...(barcode === undefined ? {} : { product_barcode: barcode }),
+      });
+    const scanned = await makeProduct("Scanned One", " 5000299225004 ");
+    assert.equal(scanned.error, null);
+    const savedBarcode = await f.admin
+      .from("inventory_products")
+      .select("barcode")
+      .eq("id", scanned.data)
+      .single();
+    assert.equal(savedBarcode.data.barcode, "5000299225004", "barcode is trimmed and saved");
+    const sameBarcode = await makeProduct("Scanned Two", "5000299225004");
+    assert.equal(sameBarcode.error?.code, "23505", "a barcode can only belong to one product");
+    assert.equal((await makeProduct("No Code A")).error, null);
+    assert.equal(
+      (await makeProduct("No Code B", "")).error,
+      null,
+      "products without a barcode never clash",
+    );
+    console.log("PASS: product barcodes are saved and unique per workspace");
+
     // Volume unit preference: only ml or fl_oz, only your own row.
     for (const unit of ["fl_oz", "ml"]) {
       assert.equal(

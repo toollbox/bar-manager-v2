@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cleanBarcode } from "./barcode";
 import { measurementUnitSchema, toBaseQuantity, type BaseUnit } from "./units";
 
 export const baseUnits = ["g", "ml", "fl_oz", "each"] as const;
@@ -58,6 +59,14 @@ export const createInventoryProductSchema = z
     imageUrl: z.preprocess(
       (value) => (value === "" || value === null ? undefined : value),
       z.url("Enter a valid HTTPS image URL.").startsWith("https://").optional(),
+    ),
+    barcode: z.preprocess(
+      (value) => (value === "" || value === null ? undefined : value),
+      z
+        .string()
+        .transform((value) => cleanBarcode(value) ?? "")
+        .pipe(z.string().min(1, "Enter a valid barcode (digits only)."))
+        .optional(),
     ),
   })
   .refine(

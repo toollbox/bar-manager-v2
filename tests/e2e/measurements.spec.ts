@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { fixture } from "../../scripts/test-local.mjs";
-import { openDrink, recipeCard } from "./helpers";
+import { openDrink, openInventorySections, recipeCard } from "./helpers";
 
 test("ounce entries work across inventory, recipes, pours, reports and receipts", async ({
   page,
@@ -24,9 +24,10 @@ test("ounce entries work across inventory, recipes, pours, reports and receipts"
       ).error,
     ).toBeNull();
     await page.goto("/inventory");
+    await openInventorySections(page);
     const general = page.locator("article").filter({
       has: page.getByRole("heading", {
-        name: "1. Ingredients",
+        name: "Add Ingredient",
         exact: true,
       }),
     });
@@ -61,7 +62,7 @@ test("ounce entries work across inventory, recipes, pours, reports and receipts"
     expect(ingredient.default_unit).toBe("fl_oz");
     const create = page.locator("article").filter({
       has: page.getByRole("heading", {
-        name: "2. Branded product",
+        name: "Add Branded Product",
         exact: true,
       }),
     });
@@ -119,6 +120,7 @@ test("ounce entries work across inventory, recipes, pours, reports and receipts"
     };
     expect(await balance()).toBe(354.88235475);
     await page.reload();
+    await openInventorySections(page);
     const generalProducts = page.locator("section").filter({
       has: page.getByRole("heading", {
         name: "Ingredients",
@@ -231,6 +233,7 @@ test("ounce entries work across inventory, recipes, pours, reports and receipts"
     expect(await balance()).toBe(354.88235475);
 
     await page.goto("/inventory");
+    await openInventorySections(page);
     const movement = page.locator("section").filter({
       has: page.getByRole("heading", {
         name: "Record a stock movement",
@@ -279,6 +282,7 @@ test("ounce entries work across inventory, recipes, pours, reports and receipts"
       .single();
     expect(Number(updated?.bottle_size)).toBe(473.176473);
     await page.reload();
+    await openInventorySections(page);
     await row
       .getByText("Edit product & stock targets", { exact: true })
       .click();
@@ -312,6 +316,7 @@ test("ounce entries work across inventory, recipes, pours, reports and receipts"
       .single();
     expect(savedUnit?.stock_unit).toBe("ml");
     await page.reload();
+    await openInventorySections(page);
     await row
       .getByText("Edit product & stock targets", { exact: true })
       .click();
@@ -325,6 +330,7 @@ test("ounce entries work across inventory, recipes, pours, reports and receipts"
       .eq("id", ingredient.id);
     expect(legacyCategory.error).toBeNull();
     await page.reload();
+    await openInventorySections(page);
     await generalRow.getByText("Edit ingredient", { exact: true }).click();
     await expect(
       generalRow.getByRole("combobox", { name: "Category", exact: true }),
@@ -339,6 +345,7 @@ test("ounce entries work across inventory, recipes, pours, reports and receipts"
       generalRow.getByText("Ingredient saved.", { exact: true }),
     ).toBeVisible();
     await page.reload();
+    await openInventorySections(page);
     await generalRow.getByText("Edit ingredient", { exact: true }).click();
     await expect(
       generalRow.getByRole("combobox", { name: "Base unit", exact: true }),
@@ -353,6 +360,7 @@ test("ounce entries work across inventory, recipes, pours, reports and receipts"
       generalRow.getByText("Ingredient saved.", { exact: true }),
     ).toBeVisible();
     await page.reload();
+    await openInventorySections(page);
     await generalRow.getByText("Edit ingredient", { exact: true }).click();
     await expect(
       generalRow.getByRole("combobox", { name: "Base unit", exact: true }),

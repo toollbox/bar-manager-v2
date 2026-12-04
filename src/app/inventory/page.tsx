@@ -1,4 +1,14 @@
-import { Boxes, CircleAlert, History, PackageCheck, Tags } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Boxes,
+  ChevronDown,
+  Citrus,
+  CircleAlert,
+  History,
+  PackageCheck,
+  Tags,
+  Wine,
+} from "lucide-react";
 
 import {
   ActiveForm,
@@ -6,6 +16,7 @@ import {
   ProductEditForm,
 } from "@/app/inventory/edit-forms";
 import { CatalogImage } from "@/app/inventory/catalog-image";
+import { OpenOnTarget } from "@/app/inventory/open-on-target";
 import {
   IngredientForm,
   ProductForm,
@@ -50,7 +61,7 @@ export default async function InventoryPage() {
       supabase
         .from("inventory_products")
         .select(
-          "id, ingredient_id, brand, name, variant, bottle_size, stock_unit, image_path, image_url, is_active",
+          "id, ingredient_id, brand, name, variant, bottle_size, stock_unit, barcode, image_path, image_url, is_active",
         )
         .eq("organization_id", membership.organization_id)
         .order("brand")
@@ -144,6 +155,7 @@ export default async function InventoryPage() {
     <main className="min-h-screen bg-background text-foreground">
       <WorkspaceNav />
       <PageHeader title="Inventory" role={membership.role} />
+      <OpenOnTarget />
 
       <div className="mx-auto max-w-7xl px-6 py-8">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -168,345 +180,430 @@ export default async function InventoryPage() {
         </div>
 
         {canManage ? (
-          <section className="mt-8 grid gap-6 lg:grid-cols-2">
-            <article className="rounded-2xl border border-border bg-surface p-6">
-              <div className="mb-5 flex items-center gap-3">
-                <span className="grid size-10 place-items-center rounded-xl bg-surface-subtle">
-                  <Boxes size={19} />
-                </span>
-                <div>
-                  <h2 className="font-semibold">1. Ingredients</h2>
-                  <p className="text-sm text-muted-foreground">
-                    Example: Vodka, Gin, Lime Juice
-                  </p>
+          <section className="mt-8 grid items-start gap-6 lg:grid-cols-2">
+            <article className="rounded-2xl border border-border bg-surface">
+              <details className="group">
+                <summary className="flex cursor-pointer list-none items-center gap-3 p-6 [&::-webkit-details-marker]:hidden">
+                  <span className="grid size-10 place-items-center rounded-xl bg-surface-subtle">
+                    <Boxes size={19} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="font-semibold">Add Ingredient</h2>
+                    <p className="text-sm text-muted-foreground">
+                      Example: Vodka, Gin, Lime Juice
+                    </p>
+                  </div>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                    size={20}
+                  />
+                </summary>
+                <div className="border-t border-border-subtle p-6">
+                  <IngredientForm categories={categories} />
                 </div>
-              </div>
-              <IngredientForm categories={categories} />
+              </details>
             </article>
 
-            <article className="rounded-2xl border border-border bg-surface p-6">
-              <div className="mb-5 flex items-center gap-3">
-                <span className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent-strong">
-                  <Tags size={19} />
-                </span>
-                <div>
-                  <h2 className="font-semibold">2. Branded product</h2>
-                  <p className="text-sm text-muted-foreground">
-                    Example: Smirnoff No. 21
-                  </p>
+            <article className="rounded-2xl border border-border bg-surface">
+              <details className="group">
+                <summary className="flex cursor-pointer list-none items-center gap-3 p-6 [&::-webkit-details-marker]:hidden">
+                  <span className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent-strong">
+                    <Tags size={19} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="font-semibold">Add Branded Product</h2>
+                    <p className="text-sm text-muted-foreground">
+                      Example: Smirnoff No. 21
+                    </p>
+                  </div>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                    size={20}
+                  />
+                </summary>
+                <div className="border-t border-border-subtle p-6">
+                  <ProductForm
+                    ingredients={ingredients}
+                    locationId={location.id}
+                    organizationId={membership.organization_id}
+                  />
                 </div>
-              </div>
-              <ProductForm ingredients={ingredients} locationId={location.id} />
+              </details>
             </article>
           </section>
         ) : null}
 
         {ingredients.length > 0 ? (
           <section className="mt-8 overflow-hidden rounded-2xl border border-border bg-surface">
-            <div className="flex items-center justify-between gap-4 border-b border-border-subtle px-6 py-5">
-              <div>
-                <h2 className="font-semibold">Ingredients</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  What recipes call for, such as Vodka or Lime Juice. Stock is
-                  tracked by brand in the products list below.
-                </p>
-              </div>
-              <a
-                className="text-xs font-medium text-muted-foreground hover:text-secondary"
-                href="/images/inventory/credits.json"
-                rel="noreferrer"
-                target="_blank"
-              >
-                Photo sources & licenses
-              </a>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-left text-sm">
-                <thead className="bg-surface-muted text-xs uppercase tracking-wide text-muted-foreground">
-                  <tr>
-                    <th className="px-6 py-3 font-semibold" scope="col">
-                      Product
-                    </th>
-                    <th className="px-4 py-3 font-semibold" scope="col">
-                      Category
-                    </th>
-                    <th className="px-4 py-3 font-semibold" scope="col">
-                      Base unit
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-subtle">
-                  {ingredients.map((ingredient) => {
-                    const photo = getInventoryPhoto({ name: ingredient.name });
-                    return (
-                      <tr key={ingredient.id}>
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-3">
-                            <CatalogImage
-                              alt={`${ingredient.name} ingredient`}
-                              canUpload={canManage}
-                              compact
-                              currentPath={ingredient.image_path}
-                              entityId={ingredient.id}
-                              entityType="ingredients"
-                              fallbackUrl={getDefaultCatalogImage(
-                                "inventory",
-                                ingredient.name,
-                              )}
-                              credit={photo}
-                              fit={photo?.fit}
-                              imageUrl={ingredient.image_url}
-                              organizationId={membership.organization_id}
-                            />
-                            <div>
-                              <p className="font-semibold">{ingredient.name}</p>
-                              {canManage ? (
-                                <IngredientEditForm
-                                  ingredient={ingredient}
-                                  categories={categories}
-                                />
-                              ) : null}
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-4 py-4 text-secondary">
-                          {ingredient.category}
-                        </td>
-                        <td className="px-4 py-4 text-muted-foreground">
-                          {unitLabel(ingredient.default_unit)}
-                        </td>
+            <details className="group" id="ingredients-list">
+              <summary className="flex cursor-pointer list-none items-center gap-3 px-6 py-5 [&::-webkit-details-marker]:hidden">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-subtle text-secondary">
+                  <Citrus size={19} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-semibold">Ingredients</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {ingredients.length} ingredients · What recipes call for,
+                    such as Vodka or Lime Juice. Stock is tracked by brand in
+                    the products list below.
+                  </p>
+                </div>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                  size={20}
+                />
+              </summary>
+              <div className="border-t border-border-subtle">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[760px] text-left text-sm">
+                    <thead className="bg-surface-muted text-xs uppercase tracking-wide text-muted-foreground">
+                      <tr>
+                        <th className="px-6 py-3 font-semibold" scope="col">
+                          Product
+                        </th>
+                        <th className="px-4 py-3 font-semibold" scope="col">
+                          Category
+                        </th>
+                        <th className="px-4 py-3 font-semibold" scope="col">
+                          Base unit
+                        </th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                    </thead>
+                    <tbody className="divide-y divide-border-subtle">
+                      {ingredients.map((ingredient) => {
+                        const photo = getInventoryPhoto({
+                          name: ingredient.name,
+                        });
+                        return (
+                          <tr
+                            className="scroll-mt-24 target:bg-accent/10"
+                            id={`ingredient-${ingredient.id}`}
+                            key={ingredient.id}
+                          >
+                            <td className="px-6 py-4">
+                              <div className="flex items-center gap-3">
+                                <CatalogImage
+                                  alt={`${ingredient.name} ingredient`}
+                                  canUpload={canManage}
+                                  compact
+                                  currentPath={ingredient.image_path}
+                                  entityId={ingredient.id}
+                                  entityType="ingredients"
+                                  fallbackUrl={getDefaultCatalogImage(
+                                    "inventory",
+                                    ingredient.name,
+                                  )}
+                                  fit={photo?.fit}
+                                  imageUrl={ingredient.image_url}
+                                  organizationId={membership.organization_id}
+                                />
+                                <div>
+                                  <p className="font-semibold">
+                                    {ingredient.name}
+                                  </p>
+                                  {canManage ? (
+                                    <IngredientEditForm
+                                      ingredient={ingredient}
+                                      categories={categories}
+                                    />
+                                  ) : null}
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-4 py-4 text-secondary">
+                              {ingredient.category}
+                            </td>
+                            <td className="px-4 py-4 text-muted-foreground">
+                              {unitLabel(ingredient.default_unit)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </details>
           </section>
         ) : null}
 
         {canManage ? (
-          <section className="mt-8 rounded-2xl border border-border bg-surface p-6">
-            <div className="mb-5">
-              <h2 className="font-semibold">Record a stock movement</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Receive deliveries, record losses, or reconcile a physical
-                count.
-              </p>
-            </div>
-            <StockMovementForm
-              locationId={location.id}
-              products={rows.map((row) => ({
-                id: row.id,
-                label: `${row.brand} ${row.name}`,
-                unit: row.ingredient?.base_unit ?? "each",
-                quantity: row.quantity,
-                stockUnit: row.stock_unit,
-              }))}
-            />
+          <section
+            className="mt-8 scroll-mt-24 overflow-hidden rounded-2xl border border-border bg-surface"
+            id="stock-movement"
+          >
+            <details className="group">
+              <summary className="flex cursor-pointer list-none items-center gap-3 px-6 py-5 [&::-webkit-details-marker]:hidden">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-subtle text-secondary">
+                  <ArrowLeftRight size={19} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-semibold">Record a stock movement</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Receive deliveries, record losses, or reconcile a physical
+                    count.
+                  </p>
+                </div>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                  size={20}
+                />
+              </summary>
+              <div className="border-t border-border-subtle p-6">
+                <StockMovementForm
+                  locationId={location.id}
+                  products={rows.map((row) => ({
+                    id: row.id,
+                    label: `${row.brand} ${row.name}`,
+                    unit: row.ingredient?.base_unit ?? "each",
+                    quantity: row.quantity,
+                    stockUnit: row.stock_unit,
+                    barcode: row.barcode,
+                  }))}
+                />
+              </div>
+            </details>
           </section>
         ) : null}
 
         <section className="mt-8 overflow-hidden rounded-2xl border border-border bg-surface">
-          <div className="flex items-center justify-between border-b border-border-subtle px-6 py-5">
-            <div>
-              <h2 className="font-semibold">Products at {location.name}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Opening stock and future movements update these balances.
-              </p>
-            </div>
-            {lowStockCount > 0 ? (
-              <span className="flex items-center gap-1.5 rounded-full bg-warning-soft px-3 py-1.5 text-xs font-semibold text-warning">
-                <CircleAlert size={14} /> {lowStockCount} low
+          <details className="group" id="products-list">
+            <summary className="flex cursor-pointer list-none items-center gap-3 px-6 py-5 [&::-webkit-details-marker]:hidden">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-subtle text-secondary">
+                <Wine size={19} />
               </span>
-            ) : null}
-          </div>
-
-          {rows.length === 0 ? (
-            <div className="grid place-items-center px-6 py-16 text-center">
-              <span className="grid size-12 place-items-center rounded-2xl bg-surface-subtle text-muted-foreground">
-                <PackageCheck size={22} />
-              </span>
-              <h3 className="mt-4 font-semibold">No branded products yet</h3>
-              <p className="mt-1 max-w-md text-sm text-muted-foreground">
-                Create an ingredient above, then add the specific bottle
-                or product you stock.
-              </p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-left text-sm">
-                <thead className="bg-surface-muted text-xs uppercase tracking-wide text-muted-foreground">
-                  <tr>
-                    <th className="px-6 py-3 font-semibold">Product</th>
-                    <th className="px-4 py-3 font-semibold">Ingredient</th>
-                    <th className="px-4 py-3 font-semibold">On hand</th>
-                    <th className="px-4 py-3 font-semibold">Reorder at</th>
-                    <th className="px-4 py-3 font-semibold">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-subtle">
-                  {rows.map((row) => {
-                    const photo = getInventoryPhoto({
-                      name: row.name,
-                      brand: row.brand,
-                      ingredientName: row.ingredient?.name,
-                    });
-                    return (
-                      <tr key={row.id}>
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-3">
-                            <CatalogImage
-                              alt={`${row.brand} ${row.name}`}
-                              canUpload={canManage}
-                              compact
-                              currentPath={row.image_path}
-                              entityId={row.id}
-                              entityType="products"
-                              fallbackUrl={photo?.src ?? fallbackImage}
-                              credit={photo}
-                              fit={photo?.fit}
-                              imageUrl={row.image_url}
-                              organizationId={membership.organization_id}
-                            />
-                            <div>
-                              <p className="font-semibold">
-                                {row.brand} {row.name}
-                              </p>
-                              <p className="mt-0.5 text-xs text-muted-foreground">
-                                {row.bottle_size
-                                  ? renderStock(
-                                      row.bottle_size,
-                                      row.ingredient?.base_unit ?? "each",
-                                      row.stock_unit,
-                                      volumeUnit,
-                                    )
-                                  : "Size not set"}
-                              </p>
-                              {!row.image_path &&
-                              !row.image_url &&
-                              photo?.isIngredientReference ? (
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                  Ingredient reference photo
-                                </p>
-                              ) : null}
-                              {canManage ? (
-                                <ProductEditForm
-                                  baseUnit={row.ingredient?.base_unit ?? "each"}
-                                  locationId={location.id}
-                                  product={row}
-                                />
-                              ) : null}
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-4 py-4 text-secondary">
-                          {row.ingredient?.name ?? "Unknown"}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-4 font-semibold">
-                          {renderStock(
-                            row.quantity,
-                            row.ingredient?.base_unit ?? "each",
-                            row.stock_unit,
-                            volumeUnit,
-                          )}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-4 text-muted-foreground">
-                          {renderStock(
-                            row.reorderPoint,
-                            row.ingredient?.base_unit ?? "each",
-                            row.stock_unit,
-                            volumeUnit,
-                          )}
-                        </td>
-                        <td className="px-4 py-4">
-                          <span
-                            className={`rounded-full px-2.5 py-1 text-xs font-semibold ${row.lowStock ? "bg-warning-soft text-warning" : "bg-success-soft text-success"}`}
-                          >
-                            {row.lowStock ? "Low stock" : "In stock"}
-                          </span>
-                        </td>
+              <div className="min-w-0 flex-1">
+                <h2 className="font-semibold">Products at {location.name}</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {rows.length} products · Opening stock and future movements
+                  update these balances.
+                </p>
+              </div>
+              {lowStockCount > 0 ? (
+                <span className="flex items-center gap-1.5 rounded-full bg-warning-soft px-3 py-1.5 text-xs font-semibold text-warning">
+                  <CircleAlert size={14} /> {lowStockCount} low
+                </span>
+              ) : null}
+              <ChevronDown
+                aria-hidden="true"
+                className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                size={20}
+              />
+            </summary>
+            <div className="border-t border-border-subtle">
+              {rows.length === 0 ? (
+                <div className="grid place-items-center px-6 py-16 text-center">
+                  <span className="grid size-12 place-items-center rounded-2xl bg-surface-subtle text-muted-foreground">
+                    <PackageCheck size={22} />
+                  </span>
+                  <h3 className="mt-4 font-semibold">
+                    No branded products yet
+                  </h3>
+                  <p className="mt-1 max-w-md text-sm text-muted-foreground">
+                    Create an ingredient above, then add the specific bottle or
+                    product you stock.
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[760px] text-left text-sm">
+                    <thead className="bg-surface-muted text-xs uppercase tracking-wide text-muted-foreground">
+                      <tr>
+                        <th className="px-6 py-3 font-semibold">Product</th>
+                        <th className="px-4 py-3 font-semibold">Ingredient</th>
+                        <th className="px-4 py-3 font-semibold">On hand</th>
+                        <th className="px-4 py-3 font-semibold">Reorder at</th>
+                        <th className="px-4 py-3 font-semibold">Status</th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                    </thead>
+                    <tbody className="divide-y divide-border-subtle">
+                      {rows.map((row) => {
+                        const photo = getInventoryPhoto({
+                          name: row.name,
+                          brand: row.brand,
+                          ingredientName: row.ingredient?.name,
+                        });
+                        return (
+                          <tr
+                            className="scroll-mt-24 target:bg-accent/10"
+                            id={`product-${row.id}`}
+                            key={row.id}
+                          >
+                            <td className="px-6 py-4">
+                              <div className="flex items-center gap-3">
+                                <CatalogImage
+                                  alt={`${row.brand} ${row.name}`}
+                                  canUpload={canManage}
+                                  compact
+                                  currentPath={row.image_path}
+                                  entityId={row.id}
+                                  entityType="products"
+                                  fallbackUrl={photo?.src ?? fallbackImage}
+                                  fit={photo?.fit}
+                                  imageUrl={row.image_url}
+                                  organizationId={membership.organization_id}
+                                />
+                                <div>
+                                  <p className="font-semibold">
+                                    {row.brand} {row.name}
+                                  </p>
+                                  <p className="mt-0.5 text-xs text-muted-foreground">
+                                    {row.bottle_size
+                                      ? renderStock(
+                                          row.bottle_size,
+                                          row.ingredient?.base_unit ?? "each",
+                                          row.stock_unit,
+                                          volumeUnit,
+                                        )
+                                      : "Size not set"}
+                                  </p>
+                                  {!row.image_path &&
+                                  !row.image_url &&
+                                  photo?.isIngredientReference ? (
+                                    <p className="mt-1 text-xs text-muted-foreground">
+                                      Ingredient reference photo
+                                    </p>
+                                  ) : null}
+                                  {canManage ? (
+                                    <ProductEditForm
+                                      baseUnit={
+                                        row.ingredient?.base_unit ?? "each"
+                                      }
+                                      locationId={location.id}
+                                      product={row}
+                                    />
+                                  ) : null}
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-4 py-4 text-secondary">
+                              {row.ingredient?.name ?? "Unknown"}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-4 font-semibold">
+                              {renderStock(
+                                row.quantity,
+                                row.ingredient?.base_unit ?? "each",
+                                row.stock_unit,
+                                volumeUnit,
+                              )}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-4 text-muted-foreground">
+                              {renderStock(
+                                row.reorderPoint,
+                                row.ingredient?.base_unit ?? "each",
+                                row.stock_unit,
+                                volumeUnit,
+                              )}
+                            </td>
+                            <td className="px-4 py-4">
+                              <span
+                                className={`rounded-full px-2.5 py-1 text-xs font-semibold ${row.lowStock ? "bg-warning-soft text-warning" : "bg-success-soft text-success"}`}
+                              >
+                                {row.lowStock ? "Low stock" : "In stock"}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
-          )}
+          </details>
         </section>
 
         <section className="mt-8 overflow-hidden rounded-2xl border border-border bg-surface">
-          <div className="flex items-center gap-3 border-b border-border-subtle px-6 py-5">
-            <span className="grid size-9 place-items-center rounded-xl bg-surface-subtle text-secondary">
-              <History size={18} />
-            </span>
-            <div>
-              <h2 className="font-semibold">Recent movement history</h2>
-              <p className="text-sm text-muted-foreground">
-                An immutable audit trail of stock changes.
-              </p>
+          <details className="group">
+            <summary className="flex cursor-pointer list-none items-center gap-3 px-6 py-5 [&::-webkit-details-marker]:hidden">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-subtle text-secondary">
+                <History size={19} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="font-semibold">Recent movement history</h2>
+                <p className="text-sm text-muted-foreground">
+                  An immutable audit trail of stock changes.
+                </p>
+              </div>
+              <ChevronDown
+                aria-hidden="true"
+                className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                size={20}
+              />
+            </summary>
+            <div className="border-t border-border-subtle">
+              {(movementsResult.data ?? []).length === 0 ? (
+                <p className="px-6 py-10 text-center text-sm text-muted-foreground">
+                  No movements recorded yet.
+                </p>
+              ) : (
+                <div className="divide-y divide-border-subtle">
+                  {(movementsResult.data ?? []).map((movement) => {
+                    const product = productMap.get(
+                      movement.inventory_product_id,
+                    );
+                    const ingredient = product
+                      ? ingredientMap.get(product.ingredient_id)
+                      : undefined;
+                    const positive = movement.quantity_delta > 0;
+                    return (
+                      <div
+                        className="grid gap-2 px-6 py-4 sm:grid-cols-[1fr_auto_auto] sm:items-center sm:gap-8"
+                        key={movement.id}
+                      >
+                        <div>
+                          <p className="text-sm font-semibold">
+                            {product
+                              ? `${product.brand} ${product.name}`
+                              : "Unknown product"}
+                          </p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            {movement.notes ||
+                              movementLabels[movement.movement_type]}
+                          </p>
+                        </div>
+                        <p
+                          className={`text-sm font-semibold ${positive ? "text-success" : "text-danger"}`}
+                        >
+                          {positive ? "+" : ""}
+                          {renderStock(
+                            movement.quantity_delta,
+                            ingredient?.base_unit ?? "each",
+                            product?.stock_unit,
+                            volumeUnit,
+                          )}
+                        </p>
+                        <time
+                          className="text-xs text-muted-foreground"
+                          dateTime={movement.created_at}
+                        >
+                          {new Intl.DateTimeFormat("en-US", {
+                            timeZone: location.timezone,
+                            month: "short",
+                            day: "numeric",
+                            hour: "numeric",
+                            minute: "2-digit",
+                          }).format(new Date(movement.created_at))}
+                        </time>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          </div>
-          {(movementsResult.data ?? []).length === 0 ? (
-            <p className="px-6 py-10 text-center text-sm text-muted-foreground">
-              No movements recorded yet.
-            </p>
-          ) : (
-            <div className="divide-y divide-border-subtle">
-              {(movementsResult.data ?? []).map((movement) => {
-                const product = productMap.get(movement.inventory_product_id);
-                const ingredient = product
-                  ? ingredientMap.get(product.ingredient_id)
-                  : undefined;
-                const positive = movement.quantity_delta > 0;
-                return (
-                  <div
-                    className="grid gap-2 px-6 py-4 sm:grid-cols-[1fr_auto_auto] sm:items-center sm:gap-8"
-                    key={movement.id}
-                  >
-                    <div>
-                      <p className="text-sm font-semibold">
-                        {product
-                          ? `${product.brand} ${product.name}`
-                          : "Unknown product"}
-                      </p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {movement.notes ||
-                          movementLabels[movement.movement_type]}
-                      </p>
-                    </div>
-                    <p
-                      className={`text-sm font-semibold ${positive ? "text-success" : "text-danger"}`}
-                    >
-                      {positive ? "+" : ""}
-                      {renderStock(
-                        movement.quantity_delta,
-                        ingredient?.base_unit ?? "each",
-                        product?.stock_unit,
-                        volumeUnit,
-                      )}
-                    </p>
-                    <time
-                      className="text-xs text-muted-foreground"
-                      dateTime={movement.created_at}
-                    >
-                      {new Intl.DateTimeFormat("en-US", {
-                        timeZone: location.timezone,
-                        month: "short",
-                        day: "numeric",
-                        hour: "numeric",
-                        minute: "2-digit",
-                      }).format(new Date(movement.created_at))}
-                    </time>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          </details>
         </section>
         {canManage &&
         (allProducts.some((p) => !p.is_active) ||
           allIngredients.some((i) => !i.is_active)) ? (
-          <section className="mt-8 rounded-2xl border border-border bg-surface p-6">
+          <section
+            className="mt-8 scroll-mt-24 rounded-2xl border border-border bg-surface p-6"
+            id="archived-catalog"
+          >
             <h2 className="font-semibold">Archived catalog</h2>
             {allIngredients
               .filter((i) => !i.is_active)

@@ -397,7 +397,7 @@ isOneToOne: false
 { Args: { "cocktail_description": string,"cocktail_garnish": string,"cocktail_glassware": string,"cocktail_image_url": string,"cocktail_instructions": string,"cocktail_name": string,"recipe_lines": Json,"target_organization_id": string }; Returns: string
                            },
 "create_inventory_product":
-{ Args: { "opening_quantity"?: number,"product_bottle_size"?: number,"product_brand": string,"product_default_cost"?: number,"product_image_url"?: string,"product_name": string,"product_reorder_point"?: number,"product_stock_unit"?: string,"product_target_stock"?: number,"product_variant"?: string,"target_ingredient_id": string,"target_location_id": string,"target_organization_id": string }; Returns: string
+{ Args: { "opening_quantity"?: number,"product_barcode"?: string,"product_bottle_size"?: number,"product_brand": string,"product_default_cost"?: number,"product_image_url"?: string,"product_name": string,"product_reorder_point"?: number,"product_stock_unit"?: string,"product_target_stock"?: number,"product_variant"?: string,"target_ingredient_id": string,"target_location_id": string,"target_organization_id": string }; Returns: string
                            },
 "create_location":
 { Args: { "location_name": string,"location_timezone": string,"target_organization_id": string }; Returns: string

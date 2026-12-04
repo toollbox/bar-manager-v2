@@ -4,10 +4,7 @@ import { Camera, LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
-import {
-  getStorageImageUrl,
-  type CatalogPhotoCredit,
-} from "@/lib/catalog-images";
+import { getStorageImageUrl } from "@/lib/catalog-images";
 import { uploadCatalogImage } from "@/lib/catalog-image-upload";
 
 export function CatalogImage({
@@ -20,7 +17,6 @@ export function CatalogImage({
   alt,
   compact = false,
   canUpload = true,
-  credit,
   aspect = "landscape",
   fit = "cover",
 }: {
@@ -33,7 +29,6 @@ export function CatalogImage({
   alt: string;
   compact?: boolean;
   canUpload?: boolean;
-  credit?: CatalogPhotoCredit;
   aspect?: "landscape" | "portrait" | "square";
   fit?: "cover" | "contain";
 }) {
@@ -43,36 +38,6 @@ export function CatalogImage({
   const [error, setError] = useState<string | null>(null);
   const src =
     (currentPath && getStorageImageUrl(currentPath)) || imageUrl || fallbackUrl;
-  const showCredit = !currentPath && !imageUrl && credit;
-  const creditText = showCredit ? (
-    <p className="text-[10px] leading-relaxed text-muted-foreground">
-      Photo:{" "}
-      <a
-        className="underline hover:text-foreground"
-        href={credit.source}
-        target="_blank"
-        rel="noreferrer"
-      >
-        {credit.author}
-      </a>
-      {" · "}
-      {credit.licenseUrl ? (
-        <a
-          className="underline hover:text-foreground"
-          href={credit.licenseUrl}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {credit.license}
-        </a>
-      ) : (
-        credit.license
-      )}
-      <span className="block">
-        Resized{fit === "cover" ? "/cropped" : ""} for display.
-      </span>
-    </p>
-  ) : null;
 
   async function upload(file?: File) {
     if (!file) return;
@@ -109,8 +74,7 @@ export function CatalogImage({
           </span>
         ) : null}
       </div>
-      {!compact ? creditText : null}
-      {canUpload || (compact && showCredit) ? (
+      {canUpload ? (
         <div className={compact ? "min-w-0" : ""}>
           {canUpload ? (
             <>
@@ -138,12 +102,6 @@ export function CatalogImage({
                 <p className="mt-1 text-xs text-danger">{error}</p>
               ) : null}
             </>
-          ) : null}
-          {compact && showCredit ? (
-            <details className="mt-1 max-w-40 text-[10px] text-muted-foreground">
-              <summary className="cursor-pointer">Photo credit</summary>
-              {creditText}
-            </details>
           ) : null}
         </div>
       ) : null}

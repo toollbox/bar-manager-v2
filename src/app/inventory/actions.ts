@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { findExistingProduct } from "@/data/catalog-lookup";
 import { getVolumeUnit } from "@/data/volume-unit";
 import { revalidateWorkspace } from "@/lib/revalidate-workspace";
 
@@ -20,10 +21,22 @@ import {
   stockMovementSchema,
 } from "@/domain/inventory";
 
+/** A catalog record that already holds the name or barcode being added. */
+export type ExistingRecord = {
+  kind: "ingredient" | "product";
+  id: string;
+  label: string;
+  active: boolean;
+};
+
 export type InventoryFormState = {
   status?: "success" | "error";
   message?: string;
   errors?: Record<string, string[]>;
+  /** Set on a duplicate, so the form can link to the record that exists. */
+  existing?: ExistingRecord;
+  /** Set when a product was created, so a photo can be attached to it. */
+  productId?: string;
 };
 
 async function requireInventoryManager() {
@@ -46,6 +59,7 @@ const productFields = [
   "targetStock",
   "targetStockUnit",
   "imageUrl",
+  "barcode",
 ] as const;
 
 /** Picks only the known product fields from a form submission. */
@@ -53,6 +67,11 @@ function productFormInput(formData: FormData) {
   return Object.fromEntries(
     productFields.map((field) => [field, formData.get(field)]),
   );
+}
+
+/** Escapes `%`, `_` and `\\` so a name matches only itself in ilike. */
+function escapeLike(value: string) {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
 export async function createIngredient(
@@ -81,13 +100,30 @@ export async function createIngredient(
   });
 
   if (error) {
-    return {
-      status: "error",
-      message:
-        error.code === "23505"
-          ? "That ingredient already exists."
-          : "Could not create the ingredient.",
-    };
+    if (error.code === "23505") {
+      const { data: existing } = await supabase
+        .from("ingredients")
+        .select("id, name, is_active")
+        .eq("organization_id", membership.organization_id)
+        .ilike("name", escapeLike(result.data.name))
+        .maybeSingle();
+      if (existing) {
+        return {
+          status: "error",
+          message: existing.is_active
+            ? `${existing.name} already exists.`
+            : `${existing.name} already exists but is archived. Restore it from the Archived catalog below.`,
+          existing: {
+            kind: "ingredient",
+            id: existing.id,
+            label: existing.name,
+            active: existing.is_active,
+          },
+        };
+      }
+      return { status: "error", message: "That ingredient already exists." };
+    }
+    return { status: "error", message: "Could not create the ingredient." };
   }
 
   revalidateWorkspace();
@@ -131,7 +167,7 @@ export async function createInventoryProduct(
           : "Check the units and quantities.",
     };
   }
-  const { error } = await supabase.rpc(
+  const { data: created, error } = await supabase.rpc(
     "create_inventory_product",
     {
       target_organization_id: membership.organization_id,
@@ -146,10 +182,32 @@ export async function createInventoryProduct(
       product_reorder_point: quantities.reorderPoint,
       product_target_stock: quantities.targetStock,
       product_image_url: result.data.imageUrl,
+      product_barcode: result.data.barcode,
     },
   );
 
   if (error) {
+    if (error.code === "23505") {
+      const existing = await findExistingProduct(
+        supabase,
+        membership.organization_id,
+        {
+          barcode: result.data.barcode,
+          brand: result.data.brand,
+          name: result.data.name,
+          variant: result.data.variant,
+        },
+      );
+      if (existing) {
+        return {
+          status: "error",
+          message: existing.active
+            ? `${existing.label} is already in your inventory.`
+            : `${existing.label} is already in your inventory but is archived. Restore it from the Archived catalog below.`,
+          existing,
+        };
+      }
+    }
     return { status: "error", message: "Could not add this branded product." };
   }
 
@@ -157,6 +215,7 @@ export async function createInventoryProduct(
   return {
     status: "success",
     message: `${result.data.brand} ${result.data.name} was added.`,
+    productId: created ?? undefined,
   };
 }
 

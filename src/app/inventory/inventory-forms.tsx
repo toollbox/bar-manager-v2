@@ -1,8 +1,10 @@
 "use client";
 
-import { ArrowDownToLine, Plus, Tag } from "lucide-react";
-import { useActionState, useState } from "react";
+import { ArrowDownToLine, Camera, Plus, Tag, X } from "lucide-react";
+import { useActionState, useRef, useState, useTransition } from "react";
 import { QuantityField } from "@/components/quantity-field";
+import { ScanBarcodeButton } from "@/components/scan-barcode";
+import { IMAGE_ACCEPT, uploadCatalogImage } from "@/lib/catalog-image-upload";
 import { useVolumeUnit } from "@/components/volume-unit-context";
 import {
   formatStockQuantity,
@@ -19,6 +21,10 @@ import {
   recordStockMovement,
   type InventoryFormState,
 } from "@/app/inventory/actions";
+import {
+  lookupBarcode,
+  type BarcodeLookup,
+} from "@/app/inventory/barcode-actions";
 
 type Ingredient = {
   id: string;
@@ -33,6 +39,7 @@ const inputClass =
 
 function Message({ state }: { state: InventoryFormState }) {
   if (!state.message) return null;
+  const { existing } = state;
   return (
     <p
       className={`rounded-xl px-3.5 py-2.5 text-sm ${
@@ -42,6 +49,21 @@ function Message({ state }: { state: InventoryFormState }) {
       }`}
     >
       {state.message}
+      {existing ? (
+        <>
+          {" "}
+          <a
+            className="font-semibold underline"
+            href={
+              existing.active
+                ? `#${existing.kind}-${existing.id}`
+                : "#archived-catalog"
+            }
+          >
+            {existing.active ? "Open it" : "Go to Archived catalog"}
+          </a>
+        </>
+      ) : null}
     </p>
   );
 }
@@ -52,6 +74,7 @@ type StockProduct = {
   unit: "ml" | "g" | "each";
   quantity: number;
   stockUnit: string;
+  barcode?: string | null;
 };
 
 export function IngredientForm({ categories = [] }: { categories?: string[] }) {
@@ -108,26 +131,167 @@ export function IngredientForm({ categories = [] }: { categories?: string[] }) {
 export function ProductForm({
   ingredients,
   locationId,
+  organizationId,
 }: {
   ingredients: Ingredient[];
   locationId: string;
+  organizationId: string;
 }) {
   const [state, action, pending] = useActionState(
-    createInventoryProduct,
+    async (
+      previous: InventoryFormState,
+      formData: FormData,
+    ): Promise<InventoryFormState> => {
+      // The photo goes straight to storage from the browser, never through the
+      // server action, which has a small body limit.
+      const photo = formData.get("photo");
+      formData.delete("photo");
+      const result = await createInventoryProduct(previous, formData);
+      if (result.productId && photo instanceof File && photo.size > 0) {
+        const problem = await uploadCatalogImage({
+          organizationId,
+          entityType: "products",
+          entityId: result.productId,
+          file: photo,
+        });
+        if (problem)
+          return {
+            ...result,
+            message: `${result.message} The photo was not saved: ${problem}`,
+          };
+      }
+      return result;
+    },
     initialState,
   );
   const [ingredientId, setIngredientId] = useState("");
-  const unit =
-    ingredients.find((ingredient) => ingredient.id === ingredientId)
-      ?.base_unit ?? "ml";
+  const [brand, setBrand] = useState("");
+  const [name, setName] = useState("");
+  const [barcode, setBarcode] = useState("");
+  const [bottleSize, setBottleSize] = useState<number | undefined>();
+  const [fillKey, setFillKey] = useState(0);
+  const [scanNotice, setScanNotice] = useState<{
+    tone: "info" | "warning";
+    text: string;
+    existing?: { id: string; label: string; active: boolean };
+  } | null>(null);
+  const [photoName, setPhotoName] = useState("");
+  const photoRef = useRef<HTMLInputElement>(null);
+  const [looking, startLookup] = useTransition();
+  const selected = ingredients.find(
+    (ingredient) => ingredient.id === ingredientId,
+  );
+  const unit = selected?.base_unit ?? "ml";
+
+  function applyLookup(result: BarcodeLookup) {
+    if (result.status === "invalid") {
+      setScanNotice({ tone: "warning", text: "That is not a valid barcode." });
+      return;
+    }
+    if (result.status === "existing") {
+      setScanNotice({
+        tone: "warning",
+        text: result.product.active
+          ? `${result.product.label} is already in your inventory.`
+          : `${result.product.label} is already in your inventory but is archived.`,
+        existing: result.product,
+      });
+      return;
+    }
+    setBarcode(result.barcode);
+    if (result.status === "found") {
+      setBrand(result.brand);
+      setName(result.name);
+      const match = ingredients.find((item) => item.id === result.ingredientId);
+      if (match) setIngredientId(match.id);
+      // A size in ml or g only fits an ingredient counted the same way.
+      const fits =
+        result.size && (!match || match.base_unit === result.size.baseUnit);
+      setBottleSize(fits ? result.size?.amount : undefined);
+      setFillKey((key) => key + 1);
+      setScanNotice({
+        tone: "info",
+        text: match
+          ? "Filled in from Open Food Facts. Check the details before saving."
+          : "Filled in from Open Food Facts. Pick the ingredient and check the details before saving.",
+      });
+    } else {
+      setScanNotice({
+        tone: "info",
+        text:
+          result.status === "unknown"
+            ? "This barcode is not in Open Food Facts. Fill in the details yourself; the barcode is saved with the product."
+            : "The product lookup is unavailable right now. Fill in the details yourself; the barcode is saved with the product.",
+      });
+    }
+  }
 
   return (
     <form
       action={action}
       className="space-y-4"
-      onReset={() => setIngredientId("")}
+      onReset={() => {
+        setIngredientId("");
+        setBrand("");
+        setName("");
+        setBarcode("");
+        setBottleSize(undefined);
+        setScanNotice(null);
+        setPhotoName("");
+      }}
     >
       <input name="locationId" type="hidden" value={locationId} />
+      <input name="barcode" type="hidden" value={barcode} />
+      <div className="flex flex-wrap items-center gap-2">
+        <ScanBarcodeButton
+          onBarcode={(code) =>
+            startLookup(async () => applyLookup(await lookupBarcode(code)))
+          }
+        />
+        {looking ? (
+          <span className="text-sm text-muted-foreground">Looking it up…</span>
+        ) : barcode ? (
+          <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-surface-muted pl-3.5 pr-2 text-sm">
+            Barcode {barcode}
+            <button
+              aria-label="Remove barcode"
+              className="grid size-6 place-items-center rounded-full text-muted-foreground hover:bg-border"
+              onClick={() => setBarcode("")}
+              type="button"
+            >
+              <X size={14} />
+            </button>
+          </span>
+        ) : (
+          <span className="text-xs text-muted-foreground">
+            Scan a bottle to fill in the details.
+          </span>
+        )}
+      </div>
+      {scanNotice ? (
+        <p
+          className={`rounded-xl px-3.5 py-2.5 text-sm ${scanNotice.tone === "warning" ? "bg-warning-soft text-warning" : "bg-surface-muted text-secondary"}`}
+        >
+          {scanNotice.text}
+          {scanNotice.existing ? (
+            <>
+              {" "}
+              <a
+                className="font-semibold underline"
+                href={
+                  scanNotice.existing.active
+                    ? `#product-${scanNotice.existing.id}`
+                    : "#archived-catalog"
+                }
+              >
+                {scanNotice.existing.active
+                  ? "Open it"
+                  : "Go to Archived catalog"}
+              </a>
+            </>
+          ) : null}
+        </p>
+      ) : null}
       <label className="block text-sm font-medium text-secondary">
         Ingredient
         <select
@@ -151,8 +315,10 @@ export function ProductForm({
           <input
             className={inputClass}
             name="brand"
+            onChange={(event) => setBrand(event.target.value)}
             placeholder="Smirnoff"
             required
+            value={brand}
           />
         </label>
         <label className="text-sm font-medium text-secondary">
@@ -160,10 +326,41 @@ export function ProductForm({
           <input
             className={inputClass}
             name="name"
+            onChange={(event) => setName(event.target.value)}
             placeholder="No. 21 Vodka"
             required
+            value={name}
           />
         </label>
+      </div>
+      <div className="text-sm font-medium text-secondary">
+        Photo{" "}
+        <span className="font-normal text-muted-foreground">(optional)</span>
+        <input
+          accept={IMAGE_ACCEPT}
+          capture="environment"
+          className="hidden"
+          name="photo"
+          onChange={(event) =>
+            setPhotoName(event.currentTarget.files?.[0]?.name ?? "")
+          }
+          ref={photoRef}
+          type="file"
+        />
+        <div className="mt-1.5 flex items-center gap-3">
+          <button
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-secondary hover:bg-surface-muted"
+            onClick={() => photoRef.current?.click()}
+            type="button"
+          >
+            <Camera size={17} /> {photoName ? "Retake photo" : "Take photo"}
+          </button>
+          {photoName ? (
+            <span className="min-w-0 truncate text-xs font-normal text-muted-foreground">
+              {photoName}
+            </span>
+          ) : null}
+        </div>
       </div>
       <label className="block text-sm font-medium text-secondary">
         Product image URL{" "}
@@ -177,12 +374,10 @@ export function ProductForm({
       </label>
       <div className="text-sm font-medium text-secondary">
         <InventoryMeasurements
-          key={ingredientId}
+          key={`${ingredientId}-${fillKey}`}
           baseUnit={unit}
-          stockUnit={
-            ingredients.find((ingredient) => ingredient.id === ingredientId)
-              ?.default_unit
-          }
+          bottleSize={bottleSize}
+          stockUnit={selected?.default_unit}
           openingQuantity={0}
           inputClass={inputClass}
         />
@@ -218,6 +413,7 @@ export function StockMovementForm({
   const [movementType, setMovementType] = useState("purchase");
   const [productId, setProductId] = useState(products[0]?.id ?? "");
   const selectedProduct = products.find((product) => product.id === productId);
+  const [scanMessage, setScanMessage] = useState("");
 
   return (
     <form
@@ -229,6 +425,27 @@ export function StockMovementForm({
       }}
     >
       <input name="locationId" type="hidden" value={locationId} />
+      <div className="col-span-full flex flex-wrap items-center justify-end gap-3">
+        {scanMessage ? (
+          <span aria-live="polite" className="text-xs text-muted-foreground">
+            {scanMessage}
+          </span>
+        ) : null}
+        <ScanBarcodeButton
+          label="Scan to select"
+          onBarcode={(code) => {
+            const match = products.find((item) => item.barcode === code);
+            if (match) {
+              setProductId(match.id);
+              setScanMessage(`Selected ${match.label}.`);
+            } else {
+              setScanMessage(
+                "No product has that barcode yet. Add it under Add Branded Product above.",
+              );
+            }
+          }}
+        />
+      </div>
       <label className="min-w-0 text-sm font-medium text-secondary">
         Product
         <select
