@@ -1,11 +1,16 @@
 import { z } from "zod";
 
+import { displayNameSchema } from "./profile";
+
 export const loginSchema = z.object({
   email: z.email("Enter a valid email address.").trim(),
   password: z.string().min(1, "Enter your password."),
 });
 
 export const signupSchema = loginSchema.extend({
+  displayName: displayNameSchema.refine((value) => value !== null, {
+    message: "Enter your name.",
+  }),
   password: z
     .string()
     .min(8, "Use at least 8 characters.")

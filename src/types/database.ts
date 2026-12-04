@@ -343,13 +343,13 @@ isOneToOne: false
                   ]
                 },"organization_members": {
                   Row: {
-                    "created_at": string,"organization_id": string,"role": Database["public"]['Enums']["app_role"],"user_id": string
+                    "created_at": string,"display_name": string | null,"organization_id": string,"role": Database["public"]['Enums']["app_role"],"user_id": string
                   }
                   Insert: {
-                    "created_at"?: string,"organization_id": string,"role": Database["public"]['Enums']["app_role"],"user_id": string
+                    "created_at"?: string,"display_name"?: string | null,"organization_id": string,"role": Database["public"]['Enums']["app_role"],"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"organization_id"?: string,"role"?: Database["public"]['Enums']["app_role"],"user_id"?: string
+                    "created_at"?: string,"display_name"?: string | null,"organization_id"?: string,"role"?: Database["public"]['Enums']["app_role"],"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -373,13 +373,13 @@ isOneToOne: false
                   Relationships: []
                 },"user_preferences": {
                   Row: {
-                    "theme": string,"updated_at": string,"user_id": string
+                    "display_name": string | null,"theme": string,"updated_at": string,"user_id": string
                   }
                   Insert: {
-                    "theme"?: string,"updated_at"?: string,"user_id": string
+                    "display_name"?: string | null,"theme"?: string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "theme"?: string,"updated_at"?: string,"user_id"?: string
+                    "display_name"?: string | null,"theme"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -407,6 +407,9 @@ isOneToOne: false
                            },
 "has_organization_role":
 { Args: { "allowed_roles": (Database["public"]['Enums']["app_role"])[],"target_organization_id": string }; Returns: boolean
+                           },
+"set_member_display_name":
+{ Args: { "new_name": string,"target_organization_id": string,"target_user_id": string }; Returns: undefined
                            },
 "is_instance_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -437,7 +440,7 @@ isOneToOne: false
                            },
 "team_members":
 { Args: { "target_organization_id": string }; Returns: {
-              "email": string,"role": Database["public"]['Enums']["app_role"],"user_id": string
+              "display_name": string | null,"email": string,"role": Database["public"]['Enums']["app_role"],"user_id": string
             }[]
                            },
 "update_inventory_product":

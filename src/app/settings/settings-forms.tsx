@@ -8,6 +8,8 @@ import {
   changeMember,
   createInvitation,
   revokeInvitation,
+  setMemberName,
+  saveDisplayName,
   setSignupsEnabled,
   type SettingsState,
 } from "./actions";
@@ -182,6 +184,82 @@ export function SignupAccessForm({ enabled }: { enabled: boolean }) {
           disabled={pending}
         >
           {enabled ? "Close sign-ups" : "Open sign-ups"}
+        </button>
+      </div>
+      <Feedback state={state} />
+    </form>
+  );
+}
+export function ProfileForm({
+  displayName,
+  email,
+  workspaceName,
+}: {
+  displayName: string | null;
+  email: string | null;
+  workspaceName?: string | null;
+}) {
+  const [state, action, pending] = useActionState(
+    saveDisplayName,
+    {} as SettingsState,
+  );
+  return (
+    <form action={action}>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="min-w-56 flex-1 text-xs font-semibold text-secondary">
+          Your name
+          <input
+            autoComplete="name"
+            className={`${input} mt-1.5 w-full font-normal`}
+            defaultValue={displayName ?? ""}
+            maxLength={80}
+            name="displayName"
+            placeholder="How you want to be shown"
+          />
+        </label>
+        <button className={button} disabled={pending}>
+          Save name
+        </button>
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Shown in the top bar and the team list instead of your email
+        {email ? ` (${email})` : ""}. Leave it blank to show your email.
+      </p>
+      {workspaceName ? (
+        <p className="mt-1 text-xs text-muted-foreground">
+          In this workspace an owner has named you “{workspaceName}”, which is
+          what your team sees here.
+        </p>
+      ) : null}
+      <Feedback state={state} />
+    </form>
+  );
+}
+export function MemberNameForm({
+  userId,
+  name,
+}: {
+  userId: string;
+  name: string | null;
+}) {
+  const [state, action, pending] = useActionState(
+    setMemberName,
+    {} as SettingsState,
+  );
+  return (
+    <form action={action}>
+      <input name="userId" type="hidden" value={userId} />
+      <div className="flex gap-2">
+        <input
+          aria-label="Member name"
+          className={`${input} w-44`}
+          defaultValue={name ?? ""}
+          maxLength={80}
+          name="displayName"
+          placeholder="Name"
+        />
+        <button className={button} disabled={pending}>
+          Save name
         </button>
       </div>
       <Feedback state={state} />

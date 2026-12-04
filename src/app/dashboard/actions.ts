@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireWorkspace } from "@/data/workspace";
+import { isStarterBarEnabled } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 
 export type StarterBarState = {
@@ -15,6 +16,12 @@ export async function loadStarterBar(
   _state: StarterBarState,
 ): Promise<StarterBarState> {
   void _state;
+  // Checked on the server too, so a forged request cannot load sample data.
+  if (!isStarterBarEnabled())
+    return {
+      status: "error",
+      message: "Starter data is only available in development.",
+    };
   const { supabase, membership, location } = await requireWorkspace();
   if (!membership || membership.role !== "owner") {
     return { status: "error", message: "Only an owner can load starter data." };

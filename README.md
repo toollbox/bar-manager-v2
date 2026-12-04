@@ -328,7 +328,10 @@ production totals. Purchasing recommendations refill products from their
 reorder point to target stock, round quantities to whole bottles when possible,
 and support receiving the delivery into inventory.
 
-Owners can load a repeat-safe starter bar from the dashboard. It includes 14
+Owners can load a repeat-safe starter bar from the dashboard, in development
+only: the card and its server action are off unless
+`NEXT_PUBLIC_ENABLE_STARTER_BAR=true` (set it in `.env.local`; leave it unset on
+Vercel). It includes 14
 common ingredients, 15 stocked products with opening balances and reorder
 targets, and six complete classic cocktail recipes.
 

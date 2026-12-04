@@ -38,7 +38,9 @@ vi.mock("@/data/auth", () => ({
 import {
   addLocation,
   revokeInvitation,
+  saveDisplayName,
   selectLocation,
+  setMemberName,
   setSignupsEnabled,
   selectOrganization,
 } from "./actions";
@@ -77,6 +79,100 @@ describe("revokeInvitation", () => {
   it("reports an error when nothing matched (already used or other org)", async () => {
     workspace.from.mockReturnValue(fakeQuery({ data: [], error: null }).query);
     const result = await revokeInvitation({}, formData({ invitationId: UUID }));
+    expect(result.error).toBe(true);
+  });
+});
+
+describe("saveDisplayName", () => {
+  it("saves a trimmed name for the signed-in user without touching the theme", async () => {
+    const q = fakeQuery({ data: null, error: null });
+    workspace.from.mockReturnValue(q.query);
+    const result = await saveDisplayName({}, formData({ displayName: "  Roman  " }));
+    expect(result).toEqual({ message: "Name saved." });
+    expect(workspace.from).toHaveBeenCalledWith("user_preferences");
+    expect(q.args("upsert")).toEqual([{ user_id: UUID, display_name: "Roman" }]);
+  });
+
+  it("clears the name when the field is blank", async () => {
+    const q = fakeQuery({ data: null, error: null });
+    workspace.from.mockReturnValue(q.query);
+    const result = await saveDisplayName({}, formData({ displayName: "   " }));
+    expect(q.args("upsert")).toEqual([{ user_id: UUID, display_name: null }]);
+    expect(result.message).toMatch(/cleared/i);
+  });
+
+  it("rejects an over-long name without writing", async () => {
+    const result = await saveDisplayName(
+      {},
+      formData({ displayName: "x".repeat(81) }),
+    );
+    expect(result.error).toBe(true);
+    expect(workspace.from).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed save", async () => {
+    workspace.from.mockReturnValue(
+      fakeQuery({ data: null, error: { message: "boom" } }).query,
+    );
+    const result = await saveDisplayName({}, formData({ displayName: "Roman" }));
+    expect(result.error).toBe(true);
+  });
+});
+
+describe("setMemberName", () => {
+  it("lets an owner name a member through the database function", async () => {
+    workspace.rpc.mockResolvedValue({ data: null, error: null });
+    const result = await setMemberName(
+      {},
+      formData({ userId: UUID, displayName: "  Pat Bartender  " }),
+    );
+    expect(result.message).toBe("Name updated.");
+    expect(workspace.rpc).toHaveBeenCalledWith("set_member_display_name", {
+      target_organization_id: OTHER_UUID,
+      target_user_id: UUID,
+      new_name: "Pat Bartender",
+    });
+  });
+
+  it("clears the label when the name is blank", async () => {
+    workspace.rpc.mockResolvedValue({ data: null, error: null });
+    const result = await setMemberName({}, formData({ userId: UUID, displayName: " " }));
+    expect(workspace.rpc).toHaveBeenCalledWith("set_member_display_name", {
+      target_organization_id: OTHER_UUID,
+      target_user_id: UUID,
+      new_name: "",
+    });
+    expect(result.message).toMatch(/cleared/i);
+  });
+
+  it("refuses non-owners without calling the database", async () => {
+    workspace.role = "manager";
+    const result = await setMemberName(
+      {},
+      formData({ userId: UUID, displayName: "Pat" }),
+    );
+    expect(result).toMatchObject({ error: true, message: "Only owners can edit team members." });
+    expect(workspace.rpc).not.toHaveBeenCalled();
+  });
+
+  it("validates the member id and the name length", async () => {
+    expect(
+      (await setMemberName({}, formData({ userId: "nope", displayName: "Pat" }))).error,
+    ).toBe(true);
+    expect(
+      (
+        await setMemberName(
+          {},
+          formData({ userId: UUID, displayName: "x".repeat(81) }),
+        )
+      ).error,
+    ).toBe(true);
+    expect(workspace.rpc).not.toHaveBeenCalled();
+  });
+
+  it("reports a database refusal", async () => {
+    workspace.rpc.mockResolvedValue({ data: null, error: { message: "Member not found" } });
+    const result = await setMemberName({}, formData({ userId: UUID, displayName: "Pat" }));
     expect(result.error).toBe(true);
   });
 });

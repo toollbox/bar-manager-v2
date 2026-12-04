@@ -41,6 +41,7 @@ export async function signup(
   const result = signupSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
+    displayName: formData.get("displayName") ?? "",
   });
 
   if (!result.success) {
@@ -48,7 +49,14 @@ export async function signup(
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp(result.data);
+  const { email, password, displayName } = result.data;
+  // The name rides along in the new account's metadata; a database trigger copies
+  // it into the preferences row, since there is no session to save it with yet.
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: { data: { display_name: displayName } },
+  });
 
   if (error) {
     // Show only known-safe feedback; raw messages can reveal whether an email is registered.

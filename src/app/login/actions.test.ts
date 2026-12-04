@@ -18,7 +18,11 @@ vi.mock("@/lib/supabase/server", () => ({
 
 import { signup } from "./actions";
 
-const valid = { email: "new@example.com", password: "Passw0rd!x" };
+const valid = {
+  email: "new@example.com",
+  password: "Passw0rd!x",
+  displayName: "Casey",
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -87,6 +91,33 @@ describe("signup", () => {
     expect((await signup({}, formData(valid))).message).toBe(
       "Check your email to confirm your account.",
     );
+  });
+
+  it("sends the name in the new account's metadata", async () => {
+    signUp.mockResolvedValue({ data: { session: null }, error: null });
+    await signup({}, formData({ ...valid, displayName: "  Roman  " }));
+    expect(signUp).toHaveBeenCalledWith({
+      email: valid.email,
+      password: valid.password,
+      options: { data: { display_name: "Roman" } },
+    });
+  });
+
+  it("asks for a name and does not sign up without one", async () => {
+    for (const displayName of ["", "   "]) {
+      const result = await signup({}, formData({ ...valid, displayName }));
+      expect(result.errors?.displayName?.[0]).toBe("Enter your name.");
+    }
+    expect(signUp).not.toHaveBeenCalled();
+  });
+
+  it("rejects a name longer than 80 characters before calling Supabase", async () => {
+    const result = await signup(
+      {},
+      formData({ ...valid, displayName: "x".repeat(81) }),
+    );
+    expect(result.errors?.displayName?.[0]).toMatch(/80/);
+    expect(signUp).not.toHaveBeenCalled();
   });
 
   it("redirects to onboarding when a session is created", async () => {

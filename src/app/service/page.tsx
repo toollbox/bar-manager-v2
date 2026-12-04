@@ -73,7 +73,7 @@ export default async function ServicePage() {
     fetchAll((from, to) =>
       supabase
         .from("location_products")
-        .select("inventory_product_id, is_available")
+        .select("inventory_product_id, is_available, reorder_point, target_stock")
         .eq("location_id", location.id)
         .order("inventory_product_id")
         .range(from, to),
@@ -112,6 +112,25 @@ export default async function ServicePage() {
       item.inventory_product_id,
       item.is_available,
     ]),
+  );
+  // How full each bottle is relative to its stock target, and whether it is at
+  // or below its reorder point. Used for the small level bars on product chips.
+  const levels = new Map(
+    (settingsResult.data ?? []).map((item) => {
+      const quantity = balances.get(item.inventory_product_id) ?? 0;
+      const target = Number(item.target_stock ?? 0);
+      const reorder = Number(item.reorder_point ?? 0);
+      return [
+        item.inventory_product_id,
+        {
+          percent:
+            target > 0
+              ? Math.max(0, Math.min(100, Math.round((quantity / target) * 100)))
+              : null,
+          low: reorder > 0 && quantity <= reorder,
+        },
+      ] as const;
+    }),
   );
   const stock = (productsResult.data ?? []).map((product) => ({
     id: product.id,
@@ -179,12 +198,12 @@ export default async function ServicePage() {
           </span>
         </div>
       </header>
-      <div className="mx-auto max-w-7xl px-6 py-8">
+      <div className="mx-auto max-w-7xl px-6 py-5">
         <p className="text-sm font-medium text-accent-strong">Live menu</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-[-0.035em]">
+        <h1 className="mt-0.5 text-2xl font-semibold tracking-[-0.03em]">
           What can we make?
         </h1>
-        <p className="mt-2 max-w-2xl text-muted-foreground">
+        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
           Availability uses current stock and recipe brand rules. Preferred
           products appear first, followed by valid substitutions.
         </p>
@@ -210,6 +229,10 @@ export default async function ServicePage() {
                 id: cocktail.id,
                 name: cocktail.name,
                 canMake: cocktail.availability.canMake,
+                maxServings: cocktail.availability.maxServings,
+                missing:
+                  cocktail.availability.lines.find((line) => !line.canMake)
+                    ?.ingredientName ?? null,
                 baseSpirits: cocktail.availability.lines.flatMap((line) => {
                   const ingredient = ingredients.get(line.ingredientId);
                   return ingredient &&
@@ -227,12 +250,11 @@ export default async function ServicePage() {
                 ]
                   .filter(Boolean)
                   .join(" "),
-                thumbnail: (
+                image: (
                   <CatalogImage
                     alt={`${cocktail.name} cocktail`}
-                    aspect="square"
+                    aspect="landscape"
                     canUpload={false}
-                    compact
                     currentPath={cocktail.image_path}
                     entityId={cocktail.id}
                     entityType="cocktails"
@@ -328,6 +350,20 @@ export default async function ServicePage() {
                                     line.preferredProductId === product.id
                                       ? " · preferred"
                                       : ""}
+                                    {levels.get(product.id)?.percent != null ? (
+                                      <span
+                                        aria-hidden="true"
+                                        className="ml-2 inline-block h-1.5 w-9 overflow-hidden rounded-full bg-border align-middle"
+                                        title={`${levels.get(product.id)?.percent}% of target stock`}
+                                      >
+                                        <span
+                                          className={`block h-full rounded-full ${levels.get(product.id)?.low ? "bg-warning" : "bg-success"}`}
+                                          style={{
+                                            width: `${levels.get(product.id)?.percent}%`,
+                                          }}
+                                        />
+                                      </span>
+                                    ) : null}
                                   </span>
                                 ))}
                               </div>

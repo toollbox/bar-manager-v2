@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 // The local fixture creates an isolated organization and removes it afterward.
 import { fixture } from "../../scripts/test-local.mjs";
+import { drinkPanel, openDrink } from "./helpers";
 
 test("owner can load stock, edit targets, pour, preserve history, and switch locations", async ({
   page,
@@ -68,10 +69,7 @@ test("owner can load stock, edit targets, pour, preserve history, and switch loc
       .toBe(false);
 
     await page.goto("/service");
-    const mule = page.locator("article").filter({
-      has: page.getByRole("heading", { name: "Moscow Mule", exact: true }),
-    });
-    await mule.locator("summary").click();
+    const mule = await openDrink(page, "Moscow Mule");
     const vodka = mule.getByRole("combobox", { name: /^Vodka/ });
     const make = mule.getByRole("button", {
       name: "Make 1 drink",
@@ -219,7 +217,10 @@ test("service cards expand, search and filter, and recalculate choices with quan
       name: "Base spirit",
       exact: true,
     });
-    await expect(menu.locator("details[open]")).toHaveCount(0);
+    await expect(menu.locator('button[aria-pressed="true"]')).toHaveCount(0);
+    await expect(
+      drinkPanel(page).getByRole("spinbutton", { name: "Quantity" }),
+    ).toHaveCount(0);
     await expect(menu.locator("article:visible")).toHaveCount(6);
     await search.fill("  sMiRnOfF  ");
     await expect(menu.locator("article:visible")).toHaveCount(1);
@@ -248,18 +249,18 @@ test("service cards expand, search and filter, and recalculate choices with quan
     await menu
       .getByRole("button", { name: "Clear filters", exact: true })
       .click();
-    const mule = page.locator("article").filter({
-      has: page.getByRole("heading", { name: "Moscow Mule", exact: true }),
-    });
-    const vodka = mule.getByRole("combobox", { name: /^Vodka/ });
-    const quantity = mule.getByRole("spinbutton", {
+    const tile = menu.getByRole("button", { name: /Moscow Mule/ });
+    const panel = drinkPanel(page);
+    const vodka = panel.getByRole("combobox", { name: /^Vodka/ });
+    const quantity = panel.getByRole("spinbutton", {
       name: "Quantity",
       exact: true,
     });
-    const make = mule.getByRole("button", { name: /^Make \d+ drinks?$/ });
-    await expect(mule.locator('input[name="quantity"]')).toBeHidden();
-    await mule.locator("summary").focus();
-    await mule.locator("summary").press("Enter");
+    const make = panel.getByRole("button", { name: /^Make \d+ drinks?$/ });
+    await expect(quantity).toHaveCount(0);
+    await tile.focus();
+    await tile.press("Enter");
+    await expect(tile).toHaveAttribute("aria-pressed", "true");
     await expect(quantity).toBeVisible();
     await expect(vodka).toHaveValue("");
     await expect(make).toBeDisabled();
@@ -267,9 +268,9 @@ test("service cards expand, search and filter, and recalculate choices with quan
     await expect(vodka).not.toHaveValue("");
     await expect(vodka.locator("option:checked")).toHaveText(/Smirnoff/);
     await expect(make).toBeEnabled();
-    await mule.locator("summary").click();
-    await expect(mule.locator('input[name="quantity"]')).toBeHidden();
-    await mule.locator("summary").click();
+    await tile.click();
+    await expect(quantity).toHaveCount(0);
+    await tile.click();
     await expect(quantity).toHaveValue("2");
     await quantity.fill("1");
     await expect(vodka).toHaveValue("");
@@ -334,10 +335,7 @@ test("invited bartender can join and pour but cannot manage stock or team", asyn
       "botanical",
     );
     await page.goto("/service");
-    const drink = page.locator("article").filter({
-      has: page.getByRole("heading", { name: "Gin and Tonic", exact: true }),
-    });
-    await drink.locator("summary").click();
+    const drink = await openDrink(page, "Gin and Tonic");
     await drink
       .getByRole("button", { name: "Make 1 drink", exact: true })
       .click();

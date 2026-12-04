@@ -7,12 +7,15 @@ import {
   InvitationForm,
   LocationForm,
   MemberForm,
+  MemberNameForm,
+  ProfileForm,
   RevokeInvitationForm,
   SignupAccessForm,
 } from "./settings-forms";
 
 export default async function SettingsPage() {
-  const { supabase, membership, locations } = await requireWorkspace();
+  const { supabase, membership, locations, userId, email } =
+    await requireWorkspace();
   const { data: members, error } = await supabase.rpc("team_members", {
     target_organization_id: membership.organization_id,
   });
@@ -37,11 +40,35 @@ export default async function SettingsPage() {
   if (adminResult.error || signupsResult.error)
     throw new Error("Unable to load sign-up settings.");
   const instanceAdmin = adminResult.data === true;
+  const [{ data: profile }, { data: ownMembership }] = await Promise.all([
+    supabase
+      .from("user_preferences")
+      .select("display_name")
+      .eq("user_id", userId)
+      .maybeSingle(),
+    supabase
+      .from("organization_members")
+      .select("display_name")
+      .eq("organization_id", membership.organization_id)
+      .eq("user_id", userId)
+      .maybeSingle(),
+  ]);
   return (
     <main className="min-h-screen bg-background">
       <WorkspaceNav />
       <div className="mx-auto max-w-5xl space-y-6 px-6 py-8">
         <h1 className="text-3xl font-semibold">Workspace settings</h1>
+        <section className="rounded-2xl border border-border bg-surface p-6">
+          <h2 className="font-semibold">Your profile</h2>
+          <p className="mb-4 mt-1 text-sm text-muted-foreground">
+            This only changes how you are shown to your team.
+          </p>
+          <ProfileForm
+            displayName={profile?.display_name ?? null}
+            email={email ?? null}
+            workspaceName={ownMembership?.display_name ?? null}
+          />
+        </section>
         <section
           className="rounded-2xl border border-border bg-surface p-6"
           aria-labelledby="appearance-heading"
@@ -62,9 +89,24 @@ export default async function SettingsPage() {
                 className="flex flex-wrap items-center justify-between gap-3 py-4"
                 key={member.user_id}
               >
-                <p className="text-sm">{member.email}</p>
+                <div className="min-w-0">
+                  <p className="truncate text-sm">
+                    {member.display_name ?? member.email}
+                  </p>
+                  {member.display_name ? (
+                    <p className="truncate text-xs text-muted-foreground">
+                      {member.email}
+                    </p>
+                  ) : null}
+                </div>
                 {owner ? (
-                  <MemberForm role={member.role} userId={member.user_id} />
+                  <div className="flex flex-wrap items-start gap-3">
+                    <MemberNameForm
+                      name={member.display_name}
+                      userId={member.user_id}
+                    />
+                    <MemberForm role={member.role} userId={member.user_id} />
+                  </div>
                 ) : (
                   <span className="text-sm text-muted-foreground">
                     {member.role}

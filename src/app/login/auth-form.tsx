@@ -37,6 +37,27 @@ export function AuthForm({ signupsOpen = true }: { signupsOpen?: boolean }) {
       </div>
 
       <form action={formAction} className="space-y-5" key={mode}>
+        {mode === "signup" ? (
+          <div>
+            <label
+              className="text-sm font-medium text-foreground"
+              htmlFor="displayName"
+            >
+              Your name
+            </label>
+            <input
+              autoComplete="name"
+              className="mt-2 w-full rounded-xl border border-border bg-surface px-4 py-3 text-foreground outline-none transition placeholder:text-muted-foreground focus:border-accent focus:ring-4 focus:ring-accent/10"
+              id="displayName"
+              maxLength={80}
+              name="displayName"
+              placeholder="Roman"
+              required
+              type="text"
+            />
+            <FieldError errors={state.errors?.displayName} />
+          </div>
+        ) : null}
         <div>
           <label className="text-sm font-medium text-foreground" htmlFor="email">
             Email address

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { fixture } from "../../scripts/test-local.mjs";
+import { openDrink } from "./helpers";
 
 test("ounce entries work across inventory, recipes, pours, reports and receipts", async ({
   page,
@@ -177,10 +178,7 @@ test("ounce entries work across inventory, recipes, pours, reports and receipts"
     expect(Number(line?.quantity_in_base_unit)).toBe(44.36029434375);
 
     await page.goto("/service");
-    const service = page.locator("article").filter({
-      has: page.getByRole("heading", { name: "Ounce Test", exact: true }),
-    });
-    await service.locator("summary").click();
+    const service = await openDrink(page, "Ounce Test");
     await expect(
       service.getByText("8 servings possible", { exact: true }),
     ).toBeVisible();

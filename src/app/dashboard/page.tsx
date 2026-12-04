@@ -1,23 +1,15 @@
-import {
-  Boxes,
-  ChevronRight,
-  CircleAlert,
-  GlassWater,
-  Martini,
-  PackagePlus,
-  ShoppingCart,
-} from "lucide-react";
+import { ChevronRight, CircleAlert } from "lucide-react";
 import Link from "next/link";
 
-import { logout } from "@/app/dashboard/actions";
 import { StarterBarCard } from "@/app/dashboard/starter-bar-card";
 import { fetchAll } from "@/data/paginate";
 import { requireWorkspace } from "@/data/workspace";
 import { WorkspaceNav } from "@/components/workspace-nav";
+import { isStarterBarEnabled } from "@/lib/env";
 import { formatStockQuantity } from "@/domain/units";
 
 export default async function DashboardPage() {
-  const { supabase, email, membership, location } = await requireWorkspace();
+  const { supabase, membership, location } = await requireWorkspace();
   const { data: organization, error: organizationError } = await supabase
     .from("organizations")
     .select("name")
@@ -114,15 +106,6 @@ export default async function DashboardPage() {
     events: number;
   } | null;
   const drinksToday = totals?.drinks ?? 0;
-  const navigation = [
-    { name: "Overview", icon: Boxes, active: true, href: "/dashboard" },
-    { name: "Service", icon: Martini, href: "/service" },
-    { name: "Cocktails", icon: GlassWater, href: "/cocktails" },
-    { name: "Inventory", icon: PackagePlus, href: "/inventory" },
-    { name: "Purchasing", icon: ShoppingCart, href: "/purchasing" },
-    { name: "Reports", icon: Boxes, href: "/reports" },
-    { name: "Settings", icon: Boxes, href: "/settings" },
-  ];
   const metrics = [
     [
       "Inventory products",
@@ -143,45 +126,7 @@ export default async function DashboardPage() {
   return (
     <main className="min-h-screen bg-background text-foreground">
       <WorkspaceNav />
-      <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-3">
-            <span className="grid size-10 place-items-center rounded-xl bg-accent text-accent-foreground">
-              <GlassWater size={20} />
-            </span>
-            <div>
-              <p className="font-semibold leading-tight">{organization.name}</p>
-              <p className="text-xs text-muted-foreground">{location.name}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-4">
-            <span className="hidden text-sm text-muted-foreground sm:inline">
-              {email}
-            </span>
-            <form action={logout}>
-              <button
-                className="rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-surface-muted"
-                type="submit"
-              >
-                Sign out
-              </button>
-            </form>
-          </div>
-        </div>
-      </header>
-      <div className="mx-auto grid max-w-7xl gap-8 px-6 py-8 lg:grid-cols-[210px_1fr]">
-        <nav className="space-y-1">
-          {navigation.map(({ name, icon: Icon, active, href }) => (
-            <Link
-              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium ${active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-surface hover:text-foreground"}`}
-              href={href}
-              key={name}
-            >
-              <Icon size={18} />
-              {name}
-            </Link>
-          ))}
-        </nav>
+      <div className="mx-auto max-w-7xl px-6 py-8">
         <section>
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
@@ -303,7 +248,9 @@ export default async function DashboardPage() {
               <ChevronRight className="text-muted-foreground" />
             </Link>
           </div>
-          {membership.role === "owner" ? <StarterBarCard /> : null}
+          {membership.role === "owner" && isStarterBarEnabled() ? (
+            <StarterBarCard />
+          ) : null}
         </section>
       </div>
     </main>

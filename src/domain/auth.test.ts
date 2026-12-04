@@ -10,13 +10,35 @@ describe("authentication input", () => {
     ).toBe(false);
   });
 
-  it("accepts a strong email and password", () => {
+  it("accepts a strong email and password with a name", () => {
+    const parsed = signupSchema.safeParse({
+      email: "owner@example.com",
+      password: "cocktail42",
+      displayName: "  Casey  ",
+    });
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.displayName).toBe("Casey");
+  });
+
+  it("requires a name at registration", () => {
+    for (const displayName of [undefined, "", "   "]) {
+      const parsed = signupSchema.safeParse({
+        email: "owner@example.com",
+        password: "cocktail42",
+        displayName,
+      });
+      expect(parsed.success).toBe(false);
+    }
+  });
+
+  it("rejects a name over 80 characters", () => {
     expect(
       signupSchema.safeParse({
         email: "owner@example.com",
         password: "cocktail42",
+        displayName: "x".repeat(81),
       }).success,
-    ).toBe(true);
+    ).toBe(false);
   });
 });
 

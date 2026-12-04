@@ -27,6 +27,10 @@ export default defineConfig({
     timeout: 300000,
     stdout: "pipe",
     stderr: "pipe",
-    env: { NEXT_TELEMETRY_DISABLED: "1", NEXT_DIST_DIR: ".next-e2e" },
+    env: {
+      NEXT_TELEMETRY_DISABLED: "1",
+      NEXT_DIST_DIR: ".next-e2e",
+      NEXT_PUBLIC_ENABLE_STARTER_BAR: "true",
+    },
   },
 });

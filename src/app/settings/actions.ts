@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireWorkspace } from "@/data/workspace";
 import { requireUser } from "@/data/auth";
 import { revalidateWorkspace } from "@/lib/revalidate-workspace";
+import { displayNameSchema } from "@/domain/profile";
 import { isThemeId } from "@/domain/themes";
 import {
   clearWorkspaceCookie,
@@ -59,6 +60,58 @@ export async function setSignupsEnabled(
     message: enabled
       ? "Sign-ups are open: anyone can create an account."
       : "Sign-ups are closed: only people you have invited can create an account.",
+  };
+}
+
+export async function saveDisplayName(
+  _state: SettingsState,
+  formData: FormData,
+): Promise<SettingsState> {
+  const parsed = displayNameSchema.safeParse(formData.get("displayName") ?? "");
+  if (!parsed.success)
+    return { error: true, message: parsed.error.issues[0]?.message ?? "Check your name." };
+  const { supabase, userId } = await requireUser();
+  // Only the name column is written, so the saved theme is left alone.
+  const { error } = await supabase
+    .from("user_preferences")
+    .upsert({ user_id: userId, display_name: parsed.data });
+  if (error)
+    return {
+      error: true,
+      message: "Your name could not be saved. Please try again.",
+    };
+  revalidatePath("/", "layout");
+  return {
+    message: parsed.data
+      ? "Name saved."
+      : "Name cleared. Your email address is shown instead.",
+  };
+}
+
+export async function setMemberName(
+  _state: SettingsState,
+  formData: FormData,
+): Promise<SettingsState> {
+  const { supabase, membership } = await requireWorkspace();
+  if (membership.role !== "owner")
+    return { error: true, message: "Only owners can edit team members." };
+  const userId = z.uuid().safeParse(formData.get("userId"));
+  const name = displayNameSchema.safeParse(formData.get("displayName") ?? "");
+  if (!userId.success) return { error: true, message: "Invalid member." };
+  if (!name.success)
+    return { error: true, message: name.error.issues[0]?.message ?? "Check the name." };
+  const { error } = await supabase.rpc("set_member_display_name", {
+    target_organization_id: membership.organization_id,
+    target_user_id: userId.data,
+    new_name: name.data ?? "",
+  });
+  if (error) return { error: true, message: "Could not update this member's name." };
+  revalidateWorkspace();
+  revalidatePath("/", "layout");
+  return {
+    message: name.data
+      ? "Name updated."
+      : "Name cleared. Their own name or email is shown instead.",
   };
 }
 

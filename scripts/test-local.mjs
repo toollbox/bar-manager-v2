@@ -526,6 +526,188 @@ export async function runIntegration() {
     assert.equal(paged.data[bulk - 1].name, `Bulk ingredient ${bulk - 1}`);
     console.log("PASS: fetchAll returns every row past the 1000-row API cap");
 
+    // Display names: copied from sign-up metadata, editable by the owner only,
+    // and returned by the team list.
+    const named = await f.admin.auth.admin.createUser({
+      email: `named-${randomUUID()}@example.com`,
+      password: `Test1-${randomUUID()}`,
+      email_confirm: true,
+      user_metadata: { display_name: "  Casey Bartender  " },
+    });
+    assert.equal(named.error, null);
+    const namedPrefs = await f.admin
+      .from("user_preferences")
+      .select("display_name, theme")
+      .eq("user_id", named.data.user.id)
+      .single();
+    assert.equal(namedPrefs.data.display_name, "Casey Bartender");
+    assert.equal(namedPrefs.data.theme, "warm-linen", "theme keeps its default");
+    const unnamed = await f.user();
+    const noPrefs = await f.admin
+      .from("user_preferences")
+      .select("display_name")
+      .eq("user_id", unnamed.id)
+      .maybeSingle();
+    assert.equal(noPrefs.data, null, "no name, no row");
+    // The owner sets their own name; a blank or oversized one is refused.
+    assert.equal(
+      (
+        await f.owner.api
+          .from("user_preferences")
+          .upsert({ user_id: f.owner.id, display_name: "Owner Person" })
+      ).error,
+      null,
+    );
+    assert.ok(
+      (
+        await f.owner.api
+          .from("user_preferences")
+          .upsert({ user_id: f.owner.id, display_name: "x".repeat(81) })
+      ).error,
+      "names over 80 characters are rejected",
+    );
+    assert.ok(
+      (
+        await f.owner.api
+          .from("user_preferences")
+          .upsert({ user_id: f.owner.id, display_name: "   " })
+      ).error,
+      "blank names are rejected (clear it with null instead)",
+    );
+    // Nobody can change someone else's name.
+    const other = await unnamed.api
+      .from("user_preferences")
+      .update({ display_name: "Hijacked" })
+      .eq("user_id", f.owner.id)
+      .select();
+    assert.deepEqual(other.data, []);
+    const team = await f.owner.api.rpc("team_members", {
+      target_organization_id: org,
+    });
+    assert.equal(team.error, null);
+    assert.equal(
+      team.data.find((member) => member.user_id === f.owner.id).display_name,
+      "Owner Person",
+    );
+    await f.admin.auth.admin.deleteUser(named.data.user.id);
+    console.log("PASS: display names are copied at sign-up, validated, private, and listed");
+
+    // Owner-set member names: per workspace, owner-only, never reach other orgs.
+    const staff = await f.user();
+    assert.equal(
+      (
+        await f.admin
+          .from("organization_members")
+          .insert({ organization_id: org, user_id: staff.id, role: "bartender" })
+      ).error,
+      null,
+    );
+    await f.admin
+      .from("user_preferences")
+      .upsert({ user_id: staff.id, display_name: "Own Name" });
+    const listed = async () =>
+      (
+        await f.owner.api.rpc("team_members", { target_organization_id: org })
+      ).data.find((member) => member.user_id === staff.id).display_name;
+    assert.equal(await listed(), "Own Name", "their own name shows by default");
+    assert.equal(
+      (
+        await f.owner.api.rpc("set_member_display_name", {
+          target_organization_id: org,
+          target_user_id: staff.id,
+          new_name: "  Pat Bartender  ",
+        })
+      ).error,
+      null,
+    );
+    assert.equal(await listed(), "Pat Bartender", "the owner's label wins");
+    const ownPrefs = await f.admin
+      .from("user_preferences")
+      .select("display_name")
+      .eq("user_id", staff.id)
+      .single();
+    assert.equal(ownPrefs.data.display_name, "Own Name", "their own name is untouched");
+    // The member sees the label on their own membership, and cannot edit it.
+    const ownRow = await staff.api
+      .from("organization_members")
+      .select("display_name")
+      .eq("organization_id", org)
+      .eq("user_id", staff.id)
+      .single();
+    assert.equal(ownRow.data.display_name, "Pat Bartender");
+    assert.ok(
+      (
+        await staff.api.rpc("set_member_display_name", {
+          target_organization_id: org,
+          target_user_id: staff.id,
+          new_name: "Boss",
+        })
+      ).error,
+      "non-owners cannot set names",
+    );
+    assert.deepEqual(
+      (
+        await staff.api
+          .from("organization_members")
+          .update({ display_name: "Direct write" })
+          .eq("user_id", staff.id)
+          .select()
+      ).data ?? [],
+      [],
+      "the table itself is not writable",
+    );
+    assert.ok(
+      (
+        await f.owner.api.rpc("set_member_display_name", {
+          target_organization_id: org,
+          target_user_id: staff.id,
+          new_name: "x".repeat(81),
+        })
+      ).error,
+      "over-long labels are refused",
+    );
+    // Another workspace's owner cannot name someone who is not in their workspace.
+    const rival = await f.user();
+    const { data: rivalOrg } = await rival.api.rpc("create_organization", {
+      organization_name: `Test bar ${randomUUID()}`,
+      first_location_name: "Rival main",
+    });
+    f.organizations.push(rivalOrg);
+    assert.ok(
+      (
+        await rival.api.rpc("set_member_display_name", {
+          target_organization_id: rivalOrg,
+          target_user_id: staff.id,
+          new_name: "Stolen",
+        })
+      ).error,
+      "member must belong to the owner's workspace",
+    );
+    assert.ok(
+      (
+        await rival.api.rpc("set_member_display_name", {
+          target_organization_id: org,
+          target_user_id: staff.id,
+          new_name: "Stolen",
+        })
+      ).error,
+      "an owner of another workspace has no say here",
+    );
+    assert.equal(await listed(), "Pat Bartender");
+    // Clearing the label falls back to their own name.
+    assert.equal(
+      (
+        await f.owner.api.rpc("set_member_display_name", {
+          target_organization_id: org,
+          target_user_id: staff.id,
+          new_name: "   ",
+        })
+      ).error,
+      null,
+    );
+    assert.equal(await listed(), "Own Name");
+    console.log("PASS: owners can name team members per workspace, and nobody else can");
+
     // Instance-wide sign-up control, enforced by a trigger on auth.users.
     const original = await f.admin
       .from("app_settings")
