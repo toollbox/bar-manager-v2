@@ -129,7 +129,7 @@ export function ProductForm({
     >
       <input name="locationId" type="hidden" value={locationId} />
       <label className="block text-sm font-medium text-secondary">
-        Generic ingredient
+        Ingredient
         <select
           className={inputClass}
           name="ingredientId"

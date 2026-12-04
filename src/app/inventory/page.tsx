@@ -153,8 +153,8 @@ export default async function InventoryPage() {
               Branded inventory
             </h1>
             <p className="mt-2 max-w-4xl text-muted-foreground">
-              Recipes use generic ingredients. Stock and consumption use the
-              exact brand selected by the bartender.
+              Recipes use ingredients. Stock and consumption use the exact brand
+              selected by the bartender.
             </p>
           </div>
           <div className="flex gap-2 text-sm">
@@ -175,7 +175,7 @@ export default async function InventoryPage() {
                   <Boxes size={19} />
                 </span>
                 <div>
-                  <h2 className="font-semibold">1. General Products</h2>
+                  <h2 className="font-semibold">1. Ingredients</h2>
                   <p className="text-sm text-muted-foreground">
                     Example: Vodka, Gin, Lime Juice
                   </p>
@@ -205,10 +205,10 @@ export default async function InventoryPage() {
           <section className="mt-8 overflow-hidden rounded-2xl border border-border bg-surface">
             <div className="flex items-center justify-between gap-4 border-b border-border-subtle px-6 py-5">
               <div>
-                <h2 className="font-semibold">General Products</h2>
+                <h2 className="font-semibold">Ingredients</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Generic products used in recipes. Stock is tracked by brand in
-                  the products list below.
+                  What recipes call for, such as Vodka or Lime Juice. Stock is
+                  tracked by brand in the products list below.
                 </p>
               </div>
               <a
@@ -328,7 +328,7 @@ export default async function InventoryPage() {
               </span>
               <h3 className="mt-4 font-semibold">No branded products yet</h3>
               <p className="mt-1 max-w-md text-sm text-muted-foreground">
-                Create a generic ingredient above, then add the specific bottle
+                Create an ingredient above, then add the specific bottle
                 or product you stock.
               </p>
             </div>

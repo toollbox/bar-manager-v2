@@ -26,7 +26,7 @@ test("ounce entries work across inventory, recipes, pours, reports and receipts"
     await page.goto("/inventory");
     const general = page.locator("article").filter({
       has: page.getByRole("heading", {
-        name: "1. General Products",
+        name: "1. Ingredients",
         exact: true,
       }),
     });
@@ -66,7 +66,7 @@ test("ounce entries work across inventory, recipes, pours, reports and receipts"
       }),
     });
     await create
-      .getByRole("combobox", { name: "Generic ingredient", exact: true })
+      .getByRole("combobox", { name: "Ingredient", exact: true })
       .selectOption(ingredient.id);
     await expect(create.getByLabel("Stock unit", { exact: true })).toHaveValue(
       "fl_oz",
@@ -121,7 +121,7 @@ test("ounce entries work across inventory, recipes, pours, reports and receipts"
     await page.reload();
     const generalProducts = page.locator("section").filter({
       has: page.getByRole("heading", {
-        name: "General Products",
+        name: "Ingredients",
         exact: true,
       }),
     });

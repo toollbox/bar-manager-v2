@@ -252,7 +252,7 @@ service-role credentials.
 
 ## Domain model
 
-Recipes refer to a generic ingredient such as `Vodka`, optionally with a
+Recipes refer to an ingredient such as `Vodka`, optionally with a
 preferred or required branded product. Inventory is held against exact products
 such as `Smirnoff No. 21` or `Grey Goose Original`. Production records the exact
 product poured so stock, cost, substitutions, and forecasts remain accurate.
@@ -267,7 +267,7 @@ inventory forms do not ask for package cost, and purchasing does not show cost
 estimates. Stock movements and purchase receipts default to the product's
 saved unit. Recipe amount entry still supports either liquid unit and shows
 a conversion preview. Ounces here mean US **fluid** ounces.
-The General Products **Base unit** dropdown has four separate choices:
+The Ingredients **Base unit** dropdown has four separate choices:
 `g`, `ml`, `fl oz`, and `each`. Its saved choice supplies the default for new
 branded products and recipe entry. Changing between ml and fl oz does not
 reinterpret existing inventory amounts or override branded products' units.

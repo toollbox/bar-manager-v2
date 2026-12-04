@@ -113,7 +113,7 @@ export default async function DashboardPage() {
     [
       "Inventory products",
       products.length,
-      `${ingredientsResult.data?.length ?? 0} generic ingredients`,
+      `${ingredientsResult.data?.length ?? 0} ingredients`,
     ],
     ["Cocktails", cocktailsResult.data?.length ?? 0, "Active recipes"],
     [
