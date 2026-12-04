@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 // The local fixture creates an isolated organization and removes it afterward.
 import { fixture } from "../../scripts/test-local.mjs";
-import { drinkPanel, openDrink } from "./helpers";
+import { drinkPanel, openDrink, openRecipe } from "./helpers";
 
 test("owner can load stock, edit targets, pour, preserve history, and switch locations", async ({
   page,
@@ -132,9 +132,7 @@ test("owner can load stock, edit targets, pour, preserve history, and switch loc
     await expect(smirnoff).toHaveCount(1);
 
     await page.goto("/cocktails");
-    const recipe = page.locator("article").filter({
-      has: page.getByRole("heading", { name: "Moscow Mule", exact: true }),
-    });
+    const recipe = await openRecipe(page, "Moscow Mule");
     await recipe
       .getByRole("listitem")
       .filter({ hasText: "Vodka" })

@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { fixture } from "../../scripts/test-local.mjs";
-import { openDrink } from "./helpers";
+import { openDrink, recipeCard } from "./helpers";
 
 test("ounce entries work across inventory, recipes, pours, reports and receipts", async ({
   page,
@@ -178,9 +178,9 @@ test("ounce entries work across inventory, recipes, pours, reports and receipts"
         exact: true,
       }),
     ).toBeVisible();
-    const recipe = page.locator("article").filter({
-      has: page.getByRole("heading", { name: "Ounce Test", exact: true }),
-    });
+    await cocktail.getByRole("link", { name: "Open its card" }).click();
+    const recipe = recipeCard(page, "Ounce Test");
+    await expect(recipe).toBeVisible();
     // The card's own editing sections start collapsed too.
     await expect(recipe.locator("details[open]")).toHaveCount(0);
     await expect(recipe.getByRole("listitem")).toContainText(

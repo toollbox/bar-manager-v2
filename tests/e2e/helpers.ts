@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 /**
  * Selects a drink on the Service board and returns the details panel, where
@@ -14,4 +14,23 @@ export async function openDrink(page: Page, name: string) {
 
 export function drinkPanel(page: Page) {
   return page.getByRole("complementary", { name: "Drink details", exact: true });
+}
+
+/** The full card of a recipe on the Cocktails page (only the opened one has it). */
+export function recipeCard(page: Page, name: string) {
+  return page.locator("article").filter({
+    has: page.getByRole("heading", { name, exact: true }),
+  });
+}
+
+/** Opens a recipe from its tile on the Cocktails page and returns its card. */
+export async function openRecipe(page: Page, name: string) {
+  await page
+    .getByTestId("recipe-tile")
+    .filter({ has: page.getByRole("heading", { name, exact: true }) })
+    .getByRole("link")
+    .click();
+  const card = recipeCard(page, name);
+  await expect(card).toBeVisible();
+  return card;
 }

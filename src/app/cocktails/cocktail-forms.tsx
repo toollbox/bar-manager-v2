@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus, Save, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   startTransition,
@@ -20,6 +21,7 @@ import {
 import { MAX_RECIPE_LINES } from "@/domain/cocktails";
 import { resolveStockUnit } from "@/domain/units";
 
+import { recipesHref } from "@/app/cocktails/recipe-query";
 import {
   addRecipeLine,
   createCocktailWithRecipe,
@@ -194,6 +196,15 @@ export function CocktailCreateForm({
         <p className="text-sm text-danger">Check the cocktail details.</p>
       ) : null}
       <Message state={state} />
+      {state.status === "success" && state.cocktailId ? (
+        <Link
+          className="inline-block text-sm font-semibold text-accent-strong underline"
+          href={recipesHref({ open: state.cocktailId })}
+          scroll={false}
+        >
+          Open its card
+        </Link>
+      ) : null}
       <button
         className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-60"
         disabled={pending || ingredients.length === 0}
@@ -234,7 +245,9 @@ function RecipeRows({
               <button
                 aria-label={`Remove ingredient ${index + 1}`}
                 className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-surface-subtle hover:text-danger"
-                onClick={() => setRows((current) => current.filter((k) => k !== key))}
+                onClick={() =>
+                  setRows((current) => current.filter((k) => k !== key))
+                }
                 type="button"
               >
                 <Trash2 size={17} />
@@ -291,13 +304,13 @@ export function CocktailEditForm({
   );
 }
 
-type Ingredient = {
+export type Ingredient = {
   id: string;
   name: string;
   base_unit: "ml" | "g" | "each";
   default_unit: string;
 };
-type Product = {
+export type Product = {
   id: string;
   ingredient_id: string;
   brand: string;
@@ -334,7 +347,8 @@ function RecipeLineFields({
     form?.addEventListener("reset", reset);
     return () => form?.removeEventListener("reset", reset);
   }, [initialIngredient]);
-  const name = (base: string) => (suffix === undefined ? base : `${base}-${suffix}`);
+  const name = (base: string) =>
+    suffix === undefined ? base : `${base}-${suffix}`;
   const matchingProducts = products.filter(
     (product) => product.ingredient_id === ingredientId,
   );

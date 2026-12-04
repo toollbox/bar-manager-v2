@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { fixture } from "../../scripts/test-local.mjs";
+import { openRecipe } from "./helpers";
 
 async function signIn(page: Page, email: string, password: string) {
   await page.goto("/login");
@@ -35,6 +36,7 @@ test("the site shows ml or fl oz everywhere, from Settings or the top bar", asyn
 
     // Default: millilitres first, ounces in parentheses, rounded, no "≈".
     await page.goto("/cocktails");
+    await openRecipe(page, "Gin and Tonic");
     await expect(toggle.getByRole("button", { name: "ml", exact: true })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -77,6 +79,7 @@ test("the site shows ml or fl oz everywhere, from Settings or the top bar", asyn
     await units.getByRole("button", { name: "Save units", exact: true }).click();
     await expect(units.getByText(/now shown in milliliters/i)).toBeVisible();
     await page.goto("/cocktails");
+    await openRecipe(page, "Gin and Tonic");
     await expect(ginLine).toContainText("50 ml (1.7 fl oz) Gin");
     await expect(toggle.getByRole("button", { name: "ml", exact: true })).toHaveAttribute(
       "aria-pressed",
