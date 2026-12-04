@@ -25,39 +25,50 @@ export const cocktailSchema = z.object({
   imageUrl,
 });
 
+const recipeLineFields = {
+  ingredientId: z.uuid(),
+  preferredProductId: z.preprocess(
+    (value) => (value === "" || value === null ? undefined : value),
+    z.uuid().optional(),
+  ),
+  selectionPolicy: z.enum(["any_product", "prefer_product", "require_product"]),
+  quantityInBaseUnit: z.coerce
+    .number()
+    .positive("Enter a quantity greater than zero."),
+  quantityUnit: measurementUnitSchema,
+  notes: optionalText(240),
+};
+
+function checkProductMatchesPolicy(
+  line: { selectionPolicy: string; preferredProductId?: string },
+  context: z.RefinementCtx,
+) {
+  const needsProduct = line.selectionPolicy !== "any_product";
+  if (needsProduct && !line.preferredProductId) {
+    context.addIssue({
+      code: "custom",
+      message: "Choose the preferred or required product.",
+      path: ["preferredProductId"],
+    });
+  }
+  if (!needsProduct && line.preferredProductId) {
+    context.addIssue({
+      code: "custom",
+      message: "Any-brand recipes cannot specify a product.",
+      path: ["preferredProductId"],
+    });
+  }
+}
+
+/** One ingredient line added to an existing cocktail. */
 export const recipeLineSchema = z
-  .object({
-    cocktailId: z.uuid(),
-    ingredientId: z.uuid(),
-    preferredProductId: z.preprocess(
-      (value) => (value === "" || value === null ? undefined : value),
-      z.uuid().optional(),
-    ),
-    selectionPolicy: z.enum([
-      "any_product",
-      "prefer_product",
-      "require_product",
-    ]),
-    quantityInBaseUnit: z.coerce
-      .number()
-      .positive("Enter a quantity greater than zero."),
-    quantityUnit: measurementUnitSchema,
-    notes: optionalText(240),
-  })
-  .superRefine((line, context) => {
-    const needsProduct = line.selectionPolicy !== "any_product";
-    if (needsProduct && !line.preferredProductId) {
-      context.addIssue({
-        code: "custom",
-        message: "Choose the preferred or required product.",
-        path: ["preferredProductId"],
-      });
-    }
-    if (!needsProduct && line.preferredProductId) {
-      context.addIssue({
-        code: "custom",
-        message: "Any-brand recipes cannot specify a product.",
-        path: ["preferredProductId"],
-      });
-    }
-  });
+  .object({ cocktailId: z.uuid(), ...recipeLineFields })
+  .superRefine(checkProductMatchesPolicy);
+
+/** One ingredient line entered while creating the cocktail itself. */
+export const newRecipeLineSchema = z
+  .object(recipeLineFields)
+  .superRefine(checkProductMatchesPolicy);
+
+/** A recipe can have many lines but each ingredient only once. */
+export const MAX_RECIPE_LINES = 30;

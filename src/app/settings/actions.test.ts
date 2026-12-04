@@ -39,8 +39,10 @@ import {
   addLocation,
   revokeInvitation,
   saveDisplayName,
+  saveVolumeUnit,
   selectLocation,
   setMemberName,
+  setVolumeUnit,
   setSignupsEnabled,
   selectOrganization,
 } from "./actions";
@@ -116,6 +118,49 @@ describe("saveDisplayName", () => {
     );
     const result = await saveDisplayName({}, formData({ displayName: "Roman" }));
     expect(result.error).toBe(true);
+  });
+});
+
+describe("volume unit", () => {
+  it("saves the chosen unit for the signed-in user without touching other preferences", async () => {
+    const q = fakeQuery({ data: null, error: null });
+    workspace.from.mockReturnValue(q.query);
+    const result = await saveVolumeUnit({}, formData({ volumeUnit: "fl_oz" }));
+    expect(result.message).toMatch(/fluid ounces/i);
+    expect(workspace.from).toHaveBeenCalledWith("user_preferences");
+    expect(q.args("upsert")).toEqual([{ user_id: UUID, volume_unit: "fl_oz" }]);
+  });
+
+  it("accepts ml and rejects anything else", async () => {
+    const q = fakeQuery({ data: null, error: null });
+    workspace.from.mockReturnValue(q.query);
+    expect((await saveVolumeUnit({}, formData({ volumeUnit: "ml" }))).message).toMatch(
+      /milliliters/i,
+    );
+    workspace.from.mockClear();
+    for (const bad of ["", "oz", "gallons", "null"]) {
+      const result = await saveVolumeUnit({}, formData({ volumeUnit: bad }));
+      expect(result.error).toBe(true);
+    }
+    expect(workspace.from).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed save", async () => {
+    workspace.from.mockReturnValue(
+      fakeQuery({ data: null, error: { message: "boom" } }).query,
+    );
+    const result = await saveVolumeUnit({}, formData({ volumeUnit: "ml" }));
+    expect(result.error).toBe(true);
+  });
+
+  it("the top-bar toggle saves a valid unit and ignores an invalid one", async () => {
+    const q = fakeQuery({ data: null, error: null });
+    workspace.from.mockReturnValue(q.query);
+    await setVolumeUnit(formData({ volumeUnit: "fl_oz" }));
+    expect(q.args("upsert")).toEqual([{ user_id: UUID, volume_unit: "fl_oz" }]);
+    workspace.from.mockClear();
+    await expect(setVolumeUnit(formData({ volumeUnit: "bogus" }))).resolves.toBeUndefined();
+    expect(workspace.from).not.toHaveBeenCalled();
   });
 });
 

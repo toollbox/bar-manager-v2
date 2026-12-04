@@ -21,7 +21,7 @@ test("all themes save per user, render across pages, and survive another browser
       .click();
     await expect(page).toHaveURL(/dashboard/);
     await page.goto("/settings");
-    await expect(page.getByRole("radio")).toHaveCount(5);
+    await expect(page.locator('input[name="theme"]')).toHaveCount(5);
     await expect(page.locator("html")).toHaveAttribute(
       "data-theme",
       "warm-linen",

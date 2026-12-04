@@ -114,3 +114,21 @@ export function getInventoryPhoto({
       }
     : undefined;
 }
+
+export type PhotoCredit = CatalogPhotoCredit & { name: string; source: string };
+
+/** Every bundled photo's credit, for the Photo credits list in Settings. */
+export function getAllPhotoCredits(): PhotoCredit[] {
+  return [
+    ...cocktailPhotos.map((photo) => ({ kind: "Cocktail", ...photo })),
+    ...inventoryPhotos.map((photo) => ({ kind: "Inventory", ...photo })),
+  ]
+    .map((photo) => ({
+      name: `${photo.name} (${photo.kind.toLowerCase()})`,
+      author: photo.author,
+      source: photo.source,
+      license: photo.license,
+      licenseUrl: photo.licenseUrl,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}

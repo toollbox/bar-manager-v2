@@ -1,4 +1,4 @@
-import { ArrowLeft, Archive, Martini } from "lucide-react";
+import { ArrowLeft, Archive, ChevronDown, Martini } from "lucide-react";
 import Link from "next/link";
 
 import { archiveCocktail } from "@/app/cocktails/actions";
@@ -7,16 +7,19 @@ import {
   CocktailEditForm,
   RecipeLineForm,
 } from "@/app/cocktails/cocktail-forms";
+import { InstructionsBox } from "@/app/cocktails/instructions-box";
 import { CatalogImage } from "@/app/inventory/catalog-image";
 import { fetchAll } from "@/data/paginate";
+import { getVolumeUnit } from "@/data/volume-unit";
 import { requireWorkspace } from "@/data/workspace";
 import { WorkspaceNav } from "@/components/workspace-nav";
-import { formatQuantity } from "@/domain/units";
+import { renderQuantity } from "@/components/quantity";
 import { RemoveLineForm } from "./remove-line-form";
-import { getCocktailPhoto, getDefaultCatalogImage } from "@/lib/catalog-images";
+import { getDefaultCatalogImage } from "@/lib/catalog-images";
 
 export default async function CocktailsPage() {
   const { supabase, membership } = await requireWorkspace();
+  const volumeUnit = await getVolumeUnit();
 
   const [cocktailsResult, linesResult, ingredientsResult, productsResult] =
     await Promise.all([
@@ -112,26 +115,40 @@ export default async function CocktailsPage() {
           <h1 className="mt-1 text-3xl font-semibold tracking-[-0.035em]">
             Cocktail management
           </h1>
-          <p className="mt-2 max-w-2xl text-muted-foreground">
+          <p className="mt-2 max-w-4xl text-muted-foreground">
             Define each drink once, then choose whether its recipe accepts any
             brand, prefers one, or requires one.
           </p>
         </div>
 
         {canManage ? (
-          <section className="mt-8 rounded-2xl border border-border bg-surface p-6">
-            <div className="mb-5 flex items-center gap-3">
-              <span className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent-strong">
-                <Martini size={19} />
-              </span>
-              <div>
-                <h2 className="font-semibold">Create a cocktail</h2>
-                <p className="text-sm text-muted-foreground">
-                  Add the drink first, then build its ingredient list.
-                </p>
+          <section className="mt-8 rounded-2xl border border-border bg-surface">
+            <details className="group">
+              <summary className="flex cursor-pointer list-none items-center gap-3 p-6 [&::-webkit-details-marker]:hidden">
+                <span className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent-strong">
+                  <Martini size={19} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-semibold">Create a cocktail</h2>
+                  <p className="text-sm text-muted-foreground">
+                    Enter the drink and its whole recipe here, then create it in
+                    one step.
+                  </p>
+                </div>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                  size={20}
+                />
+              </summary>
+              <div className="border-t border-border-subtle p-6">
+                <CocktailCreateForm
+                  ingredients={ingredients}
+                  organizationId={membership.organization_id}
+                  products={products}
+                />
               </div>
-            </div>
-            <CocktailCreateForm />
+            </details>
           </section>
         ) : null}
 
@@ -167,7 +184,6 @@ export default async function CocktailsPage() {
                           "cocktail",
                           cocktail.name,
                         )}
-                        credit={getCocktailPhoto(cocktail.name)}
                         imageUrl={cocktail.image_url}
                         organizationId={membership.organization_id}
                       />
@@ -198,6 +214,7 @@ export default async function CocktailsPage() {
                           </form>
                         ) : null}
                       </div>
+                      <InstructionsBox text={cocktail.instructions} />
                       <div className="mt-5">
                         <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                           Recipe
@@ -223,9 +240,9 @@ export default async function CocktailsPage() {
                                 >
                                   <div>
                                     <p className="text-sm font-semibold">
-                                      {formatQuantity(
+                                      {renderQuantity(
                                         Number(line.quantity_in_base_unit),
-                                        ingredient?.base_unit,
+                                        ingredient?.base_unit, volumeUnit
                                       )}{" "}
                                       {ingredient?.name}
                                     </p>
@@ -248,12 +265,19 @@ export default async function CocktailsPage() {
                       </div>
                       {canManage ? (
                         <div className="mt-5">
-                          <RecipeLineForm
-                            cocktailId={cocktail.id}
-                            ingredients={ingredients}
-                            products={products}
-                          />
-                          <details className="mt-4 rounded-xl border border-border">
+                          <details className="rounded-xl border border-border">
+                            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-secondary">
+                              Add ingredient
+                            </summary>
+                            <div className="border-t border-border-subtle p-4">
+                              <RecipeLineForm
+                                cocktailId={cocktail.id}
+                                ingredients={ingredients}
+                                products={products}
+                              />
+                            </div>
+                          </details>
+                          <details className="mt-3 rounded-xl border border-border">
                             <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-secondary">
                               Edit cocktail details
                             </summary>

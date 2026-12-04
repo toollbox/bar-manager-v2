@@ -7,6 +7,7 @@ import { requireWorkspace } from "@/data/workspace";
 import { requireUser } from "@/data/auth";
 import { revalidateWorkspace } from "@/lib/revalidate-workspace";
 import { displayNameSchema } from "@/domain/profile";
+import { volumeUnitSchema } from "@/domain/units";
 import { isThemeId } from "@/domain/themes";
 import {
   clearWorkspaceCookie,
@@ -86,6 +87,43 @@ export async function saveDisplayName(
       ? "Name saved."
       : "Name cleared. Your email address is shown instead.",
   };
+}
+
+async function writeVolumeUnit(unit: "ml" | "fl_oz") {
+  const { supabase, userId } = await requireUser();
+  // Only the unit column is written, so the saved theme and name are left alone.
+  const { error } = await supabase
+    .from("user_preferences")
+    .upsert({ user_id: userId, volume_unit: unit });
+  return !error;
+}
+
+export async function saveVolumeUnit(
+  _state: SettingsState,
+  formData: FormData,
+): Promise<SettingsState> {
+  const unit = volumeUnitSchema.safeParse(formData.get("volumeUnit"));
+  if (!unit.success)
+    return { error: true, message: "Choose milliliters or fluid ounces." };
+  if (!(await writeVolumeUnit(unit.data)))
+    return {
+      error: true,
+      message: "Your unit could not be saved. Please try again.",
+    };
+  revalidatePath("/", "layout");
+  return {
+    message:
+      unit.data === "ml"
+        ? "Volumes are now shown in milliliters."
+        : "Volumes are now shown in fluid ounces.",
+  };
+}
+
+/** The quick ml / fl oz switch in the top bar. */
+export async function setVolumeUnit(formData: FormData) {
+  const unit = volumeUnitSchema.safeParse(formData.get("volumeUnit"));
+  if (!unit.success) return;
+  if (await writeVolumeUnit(unit.data)) revalidatePath("/", "layout");
 }
 
 export async function setMemberName(

@@ -8,13 +8,15 @@ import Link from "next/link";
 
 import { ReceiveForm } from "@/app/purchasing/receive-form";
 import { fetchAll } from "@/data/paginate";
+import { getVolumeUnit } from "@/data/volume-unit";
 import { requireWorkspace } from "@/data/workspace";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { calculateReorder } from "@/domain/purchasing";
-import { formatStockQuantity } from "@/domain/units";
+import { renderStock } from "@/components/quantity";
 
 export default async function PurchasingPage() {
   const { supabase, membership, location } = await requireWorkspace();
+  const volumeUnit = await getVolumeUnit();
 
   const [productsResult, ingredientsResult, balancesResult, settingsResult] =
     await Promise.all([
@@ -122,7 +124,7 @@ export default async function PurchasingPage() {
         <h1 className="mt-1 text-3xl font-semibold tracking-[-0.035em]">
           Reorder recommendations
         </h1>
-        <p className="mt-2 max-w-2xl text-muted-foreground">
+        <p className="mt-2 max-w-4xl text-muted-foreground">
           Suggestions refill low products to their target level and round up to
           whole bottles when package size is known.
         </p>
@@ -166,10 +168,10 @@ export default async function PurchasingPage() {
                   <div className="rounded-xl bg-danger-soft p-3">
                     <p className="text-xs text-danger">On hand</p>
                     <p className="mt-1 font-semibold">
-                      {formatStockQuantity(
+                      {renderStock(
                         row.quantity,
                         row.ingredient?.base_unit ?? "each",
-                        row.stock_unit,
+                        row.stock_unit, volumeUnit
                       )}
                     </p>
                   </div>
@@ -178,18 +180,18 @@ export default async function PurchasingPage() {
                     <p className="mt-1 font-semibold">
                       {row.suggestedPackages !== null
                         ? `${row.suggestedPackages} bottle${row.suggestedPackages === 1 ? "" : "s"}`
-                        : formatStockQuantity(
+                        : renderStock(
                             row.suggestedQuantity,
                             row.ingredient?.base_unit ?? "each",
-                            row.stock_unit,
+                            row.stock_unit, volumeUnit
                           )}
                     </p>
                     {row.suggestedPackages !== null ? (
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {formatStockQuantity(
+                        {renderStock(
                           row.suggestedPackages * Number(row.bottle_size),
                           row.ingredient?.base_unit ?? "each",
-                          row.stock_unit,
+                          row.stock_unit, volumeUnit
                         )}
                       </p>
                     ) : null}

@@ -116,7 +116,7 @@ test("owner can load stock, edit targets, pour, preserve history, and switch loc
       .click();
     await expect(purchase).toHaveCount(0);
     await page.goto("/inventory");
-    await expect(smirnoff.getByText("3,700 ml", { exact: true })).toBeVisible();
+    await expect(smirnoff.getByText(/3,700 ml/).first()).toBeVisible();
     await smirnoff.getByText("Edit product & stock targets").click();
     page.once("dialog", (dialog) => dialog.accept());
     await smirnoff

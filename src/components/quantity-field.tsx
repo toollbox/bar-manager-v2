@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { renderQuantity } from "@/components/quantity";
+import { useVolumeUnit } from "@/components/volume-unit-context";
 import {
-  formatQuantity,
+  effectiveLiquidUnit,
   fromBaseQuantity,
   toBaseQuantity,
   type BaseUnit,
@@ -19,7 +21,7 @@ export function QuantityField({
   min = 0,
   placeholder,
   inputClass,
-  defaultUnit = baseUnit,
+  defaultUnit: itemUnit = baseUnit,
   selectedUnit,
   showConversion = true,
   preserveEnteredAmount = false,
@@ -38,6 +40,13 @@ export function QuantityField({
   showConversion?: boolean;
   preserveEnteredAmount?: boolean;
 }) {
+  const preference = useVolumeUnit();
+  // Liquids start in the person's preferred unit; a form that fixes the unit
+  // for all its fields (selectedUnit) decides for itself.
+  const defaultUnit =
+    selectedUnit === undefined
+      ? effectiveLiquidUnit(baseUnit, itemUnit, preference)
+      : itemUnit;
   const initial = defaultValue == null ? "" : String(defaultValue);
   const [draft, setDraft] = useState({
     initial,
@@ -87,7 +96,7 @@ export function QuantityField({
           {label}
           <input
             aria-label={label}
-            className={inputClass}
+            className={`${inputClass} h-11`}
             min={min}
             name={name}
             onChange={(event) =>
@@ -110,7 +119,7 @@ export function QuantityField({
             <span className="sr-only">{label} unit</span>
             <select
               aria-label={`${label} unit`}
-              className={inputClass}
+              className={`${inputClass} h-11`}
               name={unitName}
               onChange={(event) => {
                 setUnitChoice({
@@ -135,7 +144,7 @@ export function QuantityField({
       </div>
       {showConversion && Number.isFinite(baseAmount) && baseUnit === "ml" ? (
         <p className="mt-1 text-xs font-normal text-muted-foreground">
-          {formatQuantity(baseAmount, baseUnit)}
+          {renderQuantity(baseAmount, baseUnit, preference)}
         </p>
       ) : null}
     </div>

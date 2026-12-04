@@ -78,7 +78,7 @@ export function ServiceMenu({ drinks }: { drinks: ServiceDrink[] }) {
                 size={18}
               />
               <input
-                className="w-full rounded-xl border border-border py-2.5 pl-10 pr-3 text-sm font-normal"
+                className="h-11 w-full rounded-xl border border-border py-2.5 pl-10 pr-3 text-sm font-normal"
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Name, ingredient, or brand…"
                 type="search"
@@ -89,7 +89,7 @@ export function ServiceMenu({ drinks }: { drinks: ServiceDrink[] }) {
           <label className="text-xs font-semibold text-secondary sm:w-52">
             Base spirit
             <select
-              className="mt-1.5 w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm font-normal"
+              className="mt-1.5 h-11 w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm font-normal"
               onChange={(event) => setBaseSpirit(event.target.value)}
               value={baseSpirit}
             >

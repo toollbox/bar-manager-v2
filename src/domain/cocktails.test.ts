@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { cocktailSchema, recipeLineSchema } from "@/domain/cocktails";
+import {
+  cocktailSchema,
+  newRecipeLineSchema,
+  recipeLineSchema,
+} from "@/domain/cocktails";
 
 const ids = {
   cocktailId: "8f7393f3-06a0-4e54-9839-ac7583e34d55",
@@ -16,6 +20,33 @@ describe("cocktailSchema", () => {
       glassware: "Coupe",
       imageUrl: "https://images.example.com/margarita.webp",
     }).success).toBe(true);
+  });
+});
+
+describe("newRecipeLineSchema", () => {
+  const base = {
+    ingredientId: "11111111-1111-4111-8111-111111111111",
+    selectionPolicy: "any_product",
+    quantityInBaseUnit: "50",
+  };
+
+  it("takes a line without a cocktail id (the cocktail does not exist yet)", () => {
+    expect(newRecipeLineSchema.safeParse(base).success).toBe(true);
+  });
+
+  it("applies the same brand-rule and amount checks as adding a line later", () => {
+    expect(
+      newRecipeLineSchema.safeParse({ ...base, selectionPolicy: "prefer_product" }).success,
+    ).toBe(false);
+    expect(
+      newRecipeLineSchema.safeParse({
+        ...base,
+        preferredProductId: "33333333-3333-4333-8333-333333333333",
+      }).success,
+    ).toBe(false);
+    expect(newRecipeLineSchema.safeParse({ ...base, quantityInBaseUnit: "0" }).success).toBe(
+      false,
+    );
   });
 });
 

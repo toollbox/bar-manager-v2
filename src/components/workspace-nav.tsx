@@ -1,8 +1,13 @@
 import { GlassWater } from "lucide-react";
 
 import { logout } from "@/app/dashboard/actions";
-import { selectLocation, selectOrganization } from "@/app/settings/actions";
+import {
+  selectLocation,
+  selectOrganization,
+  setVolumeUnit,
+} from "@/app/settings/actions";
 import { WorkspaceNavLinks } from "@/components/workspace-nav-links";
+import { getVolumeUnit } from "@/data/volume-unit";
 import { requireWorkspace } from "@/data/workspace";
 
 const controlClass =
@@ -29,6 +34,7 @@ export async function WorkspaceNav() {
   if (error) throw new Error("Unable to load workspaces.");
   // An owner's label for you in this workspace, else your own name, else email.
   const displayName = member?.display_name ?? profile?.display_name ?? null;
+  const volumeUnit = await getVolumeUnit();
   const organization = organizations?.find(
     (item) => item.id === membership.organization_id,
   );
@@ -105,6 +111,32 @@ export async function WorkspaceNav() {
               >
                 Switch
               </button>
+            </form>
+            <form
+              action={setVolumeUnit}
+              aria-label="Volume units"
+              className="inline-flex h-10 items-center rounded-xl border border-border bg-surface p-0.5"
+            >
+              {(
+                [
+                  ["ml", "ml"],
+                  ["fl_oz", "fl oz"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  aria-pressed={volumeUnit === value}
+                  className={`h-full rounded-[10px] px-3 text-sm font-medium transition-colors ${
+                    volumeUnit === value
+                      ? "bg-primary text-primary-foreground"
+                      : "text-secondary hover:bg-surface-subtle"
+                  }`}
+                  key={value}
+                  name="volumeUnit"
+                  value={value}
+                >
+                  {label}
+                </button>
+              ))}
             </form>
             {displayName || email ? (
               <span

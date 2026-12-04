@@ -20,9 +20,11 @@ import {
   StockMovementForm,
 } from "@/app/inventory/inventory-forms";
 import { fetchAll } from "@/data/paginate";
+import { getVolumeUnit } from "@/data/volume-unit";
 import { requireWorkspace } from "@/data/workspace";
 import { WorkspaceNav } from "@/components/workspace-nav";
-import { formatStockQuantity, unitLabel } from "@/domain/units";
+import { renderStock } from "@/components/quantity";
+import { unitLabel } from "@/domain/units";
 import {
   getDefaultCatalogImage,
   getInventoryPhoto,
@@ -31,6 +33,7 @@ import {
 export default async function InventoryPage() {
   const { supabase, membership, location, canManage } =
     await requireWorkspace();
+  const volumeUnit = await getVolumeUnit();
 
   const [
     ingredientsResult,
@@ -174,7 +177,7 @@ export default async function InventoryPage() {
             <h1 className="mt-1 text-3xl font-semibold tracking-[-0.035em]">
               Branded inventory
             </h1>
-            <p className="mt-2 max-w-2xl text-muted-foreground">
+            <p className="mt-2 max-w-4xl text-muted-foreground">
               Recipes use generic ingredients. Stock and consumption use the
               exact brand selected by the bartender.
             </p>
@@ -396,10 +399,10 @@ export default async function InventoryPage() {
                               </p>
                               <p className="mt-0.5 text-xs text-muted-foreground">
                                 {row.bottle_size
-                                  ? formatStockQuantity(
+                                  ? renderStock(
                                       row.bottle_size,
                                       row.ingredient?.base_unit ?? "each",
-                                      row.stock_unit,
+                                      row.stock_unit, volumeUnit
                                     )
                                   : "Size not set"}
                               </p>
@@ -424,17 +427,17 @@ export default async function InventoryPage() {
                           {row.ingredient?.name ?? "Unknown"}
                         </td>
                         <td className="whitespace-nowrap px-4 py-4 font-semibold">
-                          {formatStockQuantity(
+                          {renderStock(
                             row.quantity,
                             row.ingredient?.base_unit ?? "each",
-                            row.stock_unit,
+                            row.stock_unit, volumeUnit
                           )}
                         </td>
                         <td className="whitespace-nowrap px-4 py-4 text-muted-foreground">
-                          {formatStockQuantity(
+                          {renderStock(
                             row.reorderPoint,
                             row.ingredient?.base_unit ?? "each",
-                            row.stock_unit,
+                            row.stock_unit, volumeUnit
                           )}
                         </td>
                         <td className="px-4 py-4">
@@ -497,10 +500,10 @@ export default async function InventoryPage() {
                       className={`text-sm font-semibold ${positive ? "text-success" : "text-danger"}`}
                     >
                       {positive ? "+" : ""}
-                      {formatStockQuantity(
+                      {renderStock(
                         movement.quantity_delta,
                         ingredient?.base_unit ?? "each",
-                        product?.stock_unit,
+                        product?.stock_unit, volumeUnit
                       )}
                     </p>
                     <time

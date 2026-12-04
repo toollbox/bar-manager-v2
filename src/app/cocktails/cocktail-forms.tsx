@@ -1,13 +1,28 @@
 "use client";
 
-import { Plus, Save } from "lucide-react";
-import { useActionState, useMemo, useState } from "react";
+import { Plus, Save, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { GlasswarePicker } from "@/components/glassware-picker";
 import { QuantityField } from "@/components/quantity-field";
+import {
+  checkImageFile,
+  IMAGE_ACCEPT,
+  uploadCatalogImage,
+} from "@/lib/catalog-image-upload";
+import { MAX_RECIPE_LINES } from "@/domain/cocktails";
 import { resolveStockUnit } from "@/domain/units";
 
 import {
   addRecipeLine,
-  createCocktail,
+  createCocktailWithRecipe,
   updateCocktail,
   type CocktailFormState,
 } from "@/app/cocktails/actions";
@@ -52,15 +67,10 @@ function Fields({ values = {} }: { values?: CocktailValues }) {
             required
           />
         </label>
-        <label className="text-sm font-medium text-secondary">
+        <div className="text-sm font-medium text-secondary">
           Glassware
-          <input
-            className={inputClass}
-            defaultValue={values.glassware ?? ""}
-            name="glassware"
-            placeholder="Coupe"
-          />
-        </label>
+          <GlasswarePicker defaultValue={values.glassware} />
+        </div>
       </div>
       <label className="block text-sm font-medium text-secondary">
         Short description
@@ -108,23 +118,147 @@ function Fields({ values = {} }: { values?: CocktailValues }) {
   );
 }
 
-export function CocktailCreateForm() {
-  const [state, action, pending] = useActionState(createCocktail, initialState);
+export function CocktailCreateForm({
+  organizationId,
+  ingredients,
+  products,
+}: {
+  organizationId: string;
+  ingredients: Ingredient[];
+  products: Product[];
+}) {
+  const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
+  const photo = useRef<HTMLInputElement>(null);
+  // Bumping the key clears the recipe rows after a successful save; the plain
+  // fields are cleared by React when the form action finishes.
+  const [formKey, setFormKey] = useState(0);
+  const [state, action, pending] = useActionState(
+    async (previous: CocktailFormState, formData: FormData) => {
+      // The photo is not part of the form data (it is too big for a server
+      // action); it is read here and uploaded once the cocktail has an id.
+      const file = photo.current?.files?.[0];
+      if (file) {
+        const problem = checkImageFile(file);
+        if (problem) return { status: "error" as const, message: problem };
+      }
+      const result = await createCocktailWithRecipe(previous, formData);
+      if (result.status !== "success") return result;
+      // Cleared only on success, so a mistake never wipes what was typed.
+      formRef.current?.reset();
+      setFormKey((key) => key + 1);
+      let message = result.message;
+      if (file && result.cocktailId) {
+        const problem = await uploadCatalogImage({
+          organizationId,
+          entityType: "cocktails",
+          entityId: result.cocktailId,
+          file,
+        });
+        if (problem)
+          message = `${message} The photo was not added (${problem.replace(/\.$/, "")}); add it from the card.`;
+        router.refresh();
+      }
+      return { ...result, message };
+    },
+    initialState,
+  );
   return (
-    <form action={action} className="space-y-4">
+    <form
+      className="space-y-4"
+      onSubmit={(event) => {
+        // Submitting through onSubmit (not the form's action attribute) stops
+        // React from clearing the fields after an unsuccessful attempt.
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        startTransition(() => action(data));
+      }}
+      ref={formRef}
+    >
       <Fields />
+      <label className="block text-sm font-medium text-secondary">
+        Photo{" "}
+        <span className="font-normal text-muted-foreground">(optional)</span>
+        <input
+          accept={IMAGE_ACCEPT}
+          className={`${inputClass} file:mr-3 file:rounded-lg file:border-0 file:bg-surface-subtle file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-secondary`}
+          ref={photo}
+          type="file"
+        />
+        <span className="mt-1 block text-xs font-normal text-muted-foreground">
+          JPG, PNG, WebP or AVIF, up to 5 MB. It is saved with the cocktail.
+        </span>
+      </label>
+      <RecipeRows ingredients={ingredients} key={formKey} products={products} />
       {state.errors ? (
         <p className="text-sm text-danger">Check the cocktail details.</p>
       ) : null}
       <Message state={state} />
       <button
         className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-60"
-        disabled={pending}
+        disabled={pending || ingredients.length === 0}
       >
         <Plus size={17} />
         {pending ? "Creating…" : "Create cocktail"}
       </button>
     </form>
+  );
+}
+
+/** The recipe part of the create form: one or more ingredient rows. */
+function RecipeRows({
+  ingredients,
+  products,
+}: {
+  ingredients: Ingredient[];
+  products: Product[];
+}) {
+  const [rows, setRows] = useState([0]);
+  const nextKey = useRef(1);
+  return (
+    <fieldset className="space-y-3">
+      <legend className="text-sm font-medium text-secondary">Recipe</legend>
+      {ingredients.length === 0 ? (
+        <p className="rounded-xl bg-accent-soft px-3.5 py-2.5 text-sm text-accent-strong">
+          Add ingredients in Inventory first, then build the recipe here.
+        </p>
+      ) : null}
+      <input name="lineKeys" type="hidden" value={rows.join(",")} />
+      {rows.map((key, index) => (
+        <div className="rounded-xl bg-surface-muted p-4" key={key}>
+          <div className="mb-3 flex items-center justify-between">
+            <p className="text-sm font-semibold text-secondary">
+              Ingredient {index + 1}
+            </p>
+            {rows.length > 1 ? (
+              <button
+                aria-label={`Remove ingredient ${index + 1}`}
+                className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-surface-subtle hover:text-danger"
+                onClick={() => setRows((current) => current.filter((k) => k !== key))}
+                type="button"
+              >
+                <Trash2 size={17} />
+              </button>
+            ) : null}
+          </div>
+          <RecipeLineFields
+            ingredients={ingredients}
+            products={products}
+            startBlank
+            suffix={String(key)}
+          />
+        </div>
+      ))}
+      <button
+        className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold hover:bg-surface-subtle disabled:opacity-60"
+        disabled={ingredients.length === 0 || rows.length >= MAX_RECIPE_LINES}
+        onClick={() => setRows((current) => [...current, nextKey.current++])}
+        type="button"
+      >
+        <Plus size={16} />
+        Add another ingredient
+      </button>
+    </fieldset>
   );
 }
 
@@ -170,18 +304,37 @@ type Product = {
   name: string;
 };
 
-export function RecipeLineForm({
-  cocktailId,
+/**
+ * The fields of one recipe ingredient. With a suffix (the create form, which has
+ * several rows) every field name ends in "-<suffix>"; without one (the add form)
+ * the names are plain. A new row can start with no ingredient chosen.
+ */
+function RecipeLineFields({
   ingredients,
   products,
+  suffix,
+  startBlank = false,
 }: {
-  cocktailId: string;
   ingredients: Ingredient[];
   products: Product[];
+  suffix?: string;
+  startBlank?: boolean;
 }) {
-  const [state, action, pending] = useActionState(addRecipeLine, initialState);
-  const [ingredientId, setIngredientId] = useState(ingredients[0]?.id ?? "");
+  const initialIngredient = startBlank ? "" : (ingredients[0]?.id ?? "");
+  const [ingredientId, setIngredientId] = useState(initialIngredient);
   const [policy, setPolicy] = useState("any_product");
+  const root = useRef<HTMLDivElement>(null);
+  // The enclosing form resets itself after a successful save; reset our state too.
+  useEffect(() => {
+    const form = root.current?.closest("form");
+    const reset = () => {
+      setIngredientId(initialIngredient);
+      setPolicy("any_product");
+    };
+    form?.addEventListener("reset", reset);
+    return () => form?.removeEventListener("reset", reset);
+  }, [initialIngredient]);
+  const name = (base: string) => (suffix === undefined ? base : `${base}-${suffix}`);
   const matchingProducts = products.filter(
     (product) => product.ingredient_id === ingredientId,
   );
@@ -189,25 +342,18 @@ export function RecipeLineForm({
     ingredients.find((ingredient) => ingredient.id === ingredientId)
       ?.base_unit ?? "ml";
   return (
-    <form
-      action={action}
-      className="space-y-3 rounded-xl bg-surface-muted p-4"
-      onReset={() => {
-        setIngredientId(ingredients[0]?.id ?? "");
-        setPolicy("any_product");
-      }}
-    >
-      <input name="cocktailId" type="hidden" value={cocktailId} />
+    <div className="space-y-3" ref={root}>
       <div className="grid gap-3 md:grid-cols-3">
         <label className="text-xs font-semibold text-secondary">
           Ingredient
           <select
-            className={inputClass}
-            name="ingredientId"
+            className={`${inputClass} h-11`}
+            name={name("ingredientId")}
             onChange={(event) => setIngredientId(event.target.value)}
             required
             value={ingredientId}
           >
+            {startBlank ? <option value="">Select an ingredient</option> : null}
             {ingredients.map((ingredient) => (
               <option key={ingredient.id} value={ingredient.id}>
                 {ingredient.name}
@@ -218,8 +364,8 @@ export function RecipeLineForm({
         <label className="text-xs font-semibold text-secondary">
           Brand rule
           <select
-            className={inputClass}
-            name="selectionPolicy"
+            className={`${inputClass} h-11`}
+            name={name("selectionPolicy")}
             onChange={(event) => setPolicy(event.target.value)}
             value={policy}
           >
@@ -232,8 +378,8 @@ export function RecipeLineForm({
           <QuantityField
             key={ingredientId}
             label="Amount"
-            name="quantityInBaseUnit"
-            unitName="quantityUnit"
+            name={name("quantityInBaseUnit")}
+            unitName={name("quantityUnit")}
             baseUnit={unit}
             defaultUnit={resolveStockUnit(
               unit,
@@ -247,13 +393,17 @@ export function RecipeLineForm({
         </div>
       </div>
       {policy === "any_product" ? (
-        <input name="preferredProductId" type="hidden" value="" />
+        <input name={name("preferredProductId")} type="hidden" value="" />
       ) : (
         <label className="block text-xs font-semibold text-secondary">
           {policy === "require_product"
             ? "Required product"
             : "Preferred product"}
-          <select className={inputClass} name="preferredProductId" required>
+          <select
+            className={`${inputClass} h-11`}
+            name={name("preferredProductId")}
+            required
+          >
             <option value="">Select a matching product</option>
             {matchingProducts.map((product) => (
               <option key={product.id} value={product.id}>
@@ -272,11 +422,29 @@ export function RecipeLineForm({
         Recipe note{" "}
         <span className="font-normal text-muted-foreground">(optional)</span>
         <input
-          className={inputClass}
-          name="notes"
+          className={`${inputClass} h-11`}
+          name={name("notes")}
           placeholder="Freshly squeezed, chilled…"
         />
       </label>
+    </div>
+  );
+}
+
+export function RecipeLineForm({
+  cocktailId,
+  ingredients,
+  products,
+}: {
+  cocktailId: string;
+  ingredients: Ingredient[];
+  products: Product[];
+}) {
+  const [state, action, pending] = useActionState(addRecipeLine, initialState);
+  return (
+    <form action={action} className="space-y-3">
+      <input name="cocktailId" type="hidden" value={cocktailId} />
+      <RecipeLineFields ingredients={ingredients} products={products} />
       <Message state={state} />
       <button
         className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold hover:bg-surface-subtle disabled:opacity-60"

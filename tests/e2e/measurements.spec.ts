@@ -15,6 +15,14 @@ test("ounce entries work across inventory, recipes, pours, reports and receipts"
       .getByRole("button", { name: "Sign in to Bar Manager", exact: true })
       .click();
     await expect(page).toHaveURL(/dashboard/);
+    // The whole test works in fluid ounces; forms start in the chosen unit.
+    expect(
+      (
+        await f.admin
+          .from("user_preferences")
+          .upsert({ user_id: f.owner.id, volume_unit: "fl_oz" })
+      ).error,
+    ).toBeNull();
     await page.goto("/inventory");
     const general = page.locator("article").filter({
       has: page.getByRole("heading", {
@@ -84,7 +92,7 @@ test("ounce entries work across inventory, recipes, pours, reports and receipts"
       create.getByText("Fixture 12 oz Gin was added.", { exact: true }),
     ).toBeVisible();
     await expect(create.getByLabel("Stock unit", { exact: true })).toHaveValue(
-      "ml",
+      "fl_oz",
     );
     const { data: product } = await f.owner.api
       .from("inventory_products")
@@ -133,10 +141,10 @@ test("ounce entries work across inventory, recipes, pours, reports and receipts"
       .getByRole("row")
       .filter({ hasText: "Fixture 12 oz Gin" });
     await expect(
-      inventoryRow.getByRole("cell", { name: "12 fl oz", exact: true }),
+      inventoryRow.getByRole("cell", { name: /^12 fl oz \(355 ml\)$/ }),
     ).toBeVisible();
     await expect(
-      inventoryRow.getByRole("cell", { name: "1 fl oz", exact: true }),
+      inventoryRow.getByRole("cell", { name: /^1 fl oz \(29\.6 ml\)$/ }),
     ).toBeVisible();
     await expect(inventoryRow).not.toContainText("≈");
 
@@ -147,28 +155,36 @@ test("ounce entries work across inventory, recipes, pours, reports and receipts"
         exact: true,
       }),
     });
+    // The create section starts collapsed; the drink and its recipe go in together.
+    await expect(cocktail.locator("details[open]")).toHaveCount(0);
+    await cocktail.locator("summary").first().click();
+    await expect(cocktail.locator("details[open]")).toHaveCount(1);
     await cocktail.getByLabel("Name", { exact: true }).fill("Ounce Test");
     await cocktail
       .getByLabel("Instructions", { exact: true })
       .fill("Pour over ice.");
     await cocktail
+      .getByRole("combobox", { name: "Ingredient", exact: true })
+      .selectOption(ingredient.id);
+    await cocktail
+      .getByLabel("Amount unit", { exact: true })
+      .selectOption("fl_oz");
+    await cocktail.getByLabel("Amount", { exact: true }).fill("1.5");
+    await cocktail
       .getByRole("button", { name: "Create cocktail", exact: true })
       .click();
+    await expect(
+      cocktail.getByText("Ounce Test was created with 1 ingredient.", {
+        exact: true,
+      }),
+    ).toBeVisible();
     const recipe = page.locator("article").filter({
       has: page.getByRole("heading", { name: "Ounce Test", exact: true }),
     });
-    await recipe
-      .getByRole("combobox", { name: "Ingredient", exact: true })
-      .selectOption(ingredient.id);
-    await recipe
-      .getByLabel("Amount unit", { exact: true })
-      .selectOption("fl_oz");
-    await recipe.getByLabel("Amount", { exact: true }).fill("1.5");
-    await recipe
-      .getByRole("button", { name: "Add ingredient", exact: true })
-      .click();
+    // The card's own editing sections start collapsed too.
+    await expect(recipe.locator("details[open]")).toHaveCount(0);
     await expect(recipe.getByRole("listitem")).toContainText(
-      "44.36 ml (≈1.5 fl oz) Test Gin",
+      "1.5 fl oz (44.4 ml) Test Gin",
     );
     const { data: line } = await f.owner.api
       .from("cocktail_ingredients")
@@ -195,7 +211,7 @@ test("ounce entries work across inventory, recipes, pours, reports and receipts"
     await page.goto("/reports");
     await page.locator("summary").filter({ hasText: "8 × Ounce Test" }).click();
     await expect(
-      page.getByText("Test Gin: Fixture 12 oz Gin · 354.882 ml (≈12 fl oz)", {
+      page.getByText("Test Gin: Fixture 12 oz Gin · 12 fl oz (355 ml)", {
         exact: true,
       }),
     ).toBeVisible();
@@ -230,9 +246,10 @@ test("ounce entries work across inventory, recipes, pours, reports and receipts"
     await movement.getByLabel("Quantity", { exact: true }).fill("1.5");
     await movement.getByRole("button", { name: "Record", exact: true }).click();
     await expect(
-      movement.getByText("Movement recorded. New balance: 10.5 fl oz.", {
-        exact: true,
-      }),
+      movement.getByText(
+        "Movement recorded. New balance: 10.5 fl oz (311 ml).",
+        { exact: true },
+      ),
     ).toBeVisible();
     expect(await balance()).toBe(310.52206040625);
     const row = page.getByRole("row").filter({ hasText: "Fixture 12 oz Gin" });
@@ -284,15 +301,23 @@ test("ounce entries work across inventory, recipes, pours, reports and receipts"
       }),
     ).toBeVisible();
     await expect(
-      row.getByRole("cell", { name: "310.522 ml", exact: true }),
+      row.getByRole("cell", { name: /^10\.5 fl oz \(311 ml\)$/ }),
     ).toBeVisible();
     expect(await balance()).toBe(310.52206040625);
+    // The chosen stock unit is still saved with the product...
+    const { data: savedUnit } = await f.owner.api
+      .from("inventory_products")
+      .select("stock_unit")
+      .eq("id", product.id)
+      .single();
+    expect(savedUnit?.stock_unit).toBe("ml");
     await page.reload();
     await row
       .getByText("Edit product & stock targets", { exact: true })
       .click();
+    // ...but forms start in the site's unit, which is what the display uses.
     await expect(row.getByLabel("Stock unit", { exact: true })).toHaveValue(
-      "ml",
+      "fl_oz",
     );
     const legacyCategory = await f.owner.api
       .from("ingredients")

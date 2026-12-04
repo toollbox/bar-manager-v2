@@ -373,13 +373,13 @@ isOneToOne: false
                   Relationships: []
                 },"user_preferences": {
                   Row: {
-                    "display_name": string | null,"theme": string,"updated_at": string,"user_id": string
+                    "display_name": string | null,"theme": string,"updated_at": string,"user_id": string,"volume_unit": string | null
                   }
                   Insert: {
-                    "display_name"?: string | null,"theme"?: string,"updated_at"?: string,"user_id": string
+                    "display_name"?: string | null,"theme"?: string,"updated_at"?: string,"user_id": string,"volume_unit"?: string | null
                   }
                   Update: {
-                    "display_name"?: string | null,"theme"?: string,"updated_at"?: string,"user_id"?: string
+                    "display_name"?: string | null,"theme"?: string,"updated_at"?: string,"user_id"?: string,"volume_unit"?: string | null
                   }
                   Relationships: [
                     
@@ -392,6 +392,9 @@ isOneToOne: false
           Functions: {
             "accept_invitation":
 { Args: { "invitation_code": string }; Returns: string
+                           },
+"create_cocktail_with_recipe":
+{ Args: { "cocktail_description": string,"cocktail_garnish": string,"cocktail_glassware": string,"cocktail_image_url": string,"cocktail_instructions": string,"cocktail_name": string,"recipe_lines": Json,"target_organization_id": string }; Returns: string
                            },
 "create_inventory_product":
 { Args: { "opening_quantity"?: number,"product_bottle_size"?: number,"product_brand": string,"product_default_cost"?: number,"product_image_url"?: string,"product_name": string,"product_reorder_point"?: number,"product_stock_unit"?: string,"product_target_stock"?: number,"product_variant"?: string,"target_ingredient_id": string,"target_location_id": string,"target_organization_id": string }; Returns: string

@@ -4,19 +4,11 @@ import { Camera, LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
-import { updateCatalogImage } from "@/app/inventory/actions";
 import {
   getStorageImageUrl,
   type CatalogPhotoCredit,
 } from "@/lib/catalog-images";
-import { createClient } from "@/lib/supabase/client";
-
-const allowedTypes = new Map([
-  ["image/jpeg", "jpg"],
-  ["image/png", "png"],
-  ["image/webp", "webp"],
-  ["image/avif", "avif"],
-]);
+import { uploadCatalogImage } from "@/lib/catalog-image-upload";
 
 export function CatalogImage({
   organizationId,
@@ -84,58 +76,18 @@ export function CatalogImage({
 
   async function upload(file?: File) {
     if (!file) return;
-    const extension = allowedTypes.get(file.type);
-
-    if (!extension) {
-      setError("Choose a JPG, PNG, WebP, or AVIF image.");
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Image must be 5 MB or smaller.");
-      return;
-    }
-
     setUploading(true);
     setError(null);
-    try {
-      const supabase = createClient();
-      const path = `${organizationId}/${entityType}/${entityId}/${crypto.randomUUID()}.${extension}`;
-      const { error: uploadError } = await supabase.storage
-        .from("catalog-images")
-        .upload(path, file, {
-          cacheControl: "31536000",
-          contentType: file.type,
-          upsert: false,
-        });
-
-      if (uploadError) {
-        setError("Upload failed. Please try another image.");
-        setUploading(false);
-        return;
-      }
-
-      const result = await updateCatalogImage(entityType, entityId, path);
-      if (result.error) {
-        await supabase.storage.from("catalog-images").remove([path]);
-        setError(result.error);
-        setUploading(false);
-        return;
-      }
-
-      if (currentPath) {
-        await supabase.storage.from("catalog-images").remove([currentPath]);
-      }
-
-      setUploading(false);
-      router.refresh();
-    } catch {
-      setError(
-        "Upload could not finish. Refresh to check the picture and try again.",
-      );
-    } finally {
-      setUploading(false);
-    }
+    const problem = await uploadCatalogImage({
+      organizationId,
+      entityType,
+      entityId,
+      file,
+      currentPath,
+    });
+    setUploading(false);
+    if (problem) setError(problem);
+    else router.refresh();
   }
 
   return (

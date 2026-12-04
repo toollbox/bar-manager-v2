@@ -1,6 +1,8 @@
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { requireWorkspace } from "@/data/workspace";
 import { getCurrentTheme } from "@/data/theme";
+import { getVolumeUnit } from "@/data/volume-unit";
+import { getAllPhotoCredits } from "@/lib/catalog-images";
 import { ThemeForm } from "./theme-form";
 import {
   AcceptInvitationForm,
@@ -11,6 +13,7 @@ import {
   ProfileForm,
   RevokeInvitationForm,
   SignupAccessForm,
+  VolumeUnitForm,
 } from "./settings-forms";
 
 export default async function SettingsPage() {
@@ -33,6 +36,7 @@ export default async function SettingsPage() {
     : { data: [], error: null };
   if (invitationsError) throw new Error("Unable to load invitations.");
   const currentTheme = await getCurrentTheme();
+  const volumeUnit = await getVolumeUnit();
   const [adminResult, signupsResult] = await Promise.all([
     supabase.rpc("is_instance_admin"),
     supabase.rpc("signups_enabled"),
@@ -58,6 +62,14 @@ export default async function SettingsPage() {
       <WorkspaceNav />
       <div className="mx-auto max-w-5xl space-y-6 px-6 py-8">
         <h1 className="text-3xl font-semibold">Workspace settings</h1>
+        <section className="rounded-2xl border border-border bg-surface p-6">
+          <h2 className="font-semibold">Units</h2>
+          <p className="mb-4 mt-1 text-sm text-muted-foreground">
+            Recipes, stock and every other volume are shown in this unit, with
+            the other unit in parentheses. You can also switch from the top bar.
+          </p>
+          <VolumeUnitForm current={volumeUnit} />
+        </section>
         <section className="rounded-2xl border border-border bg-surface p-6">
           <h2 className="font-semibold">Your profile</h2>
           <p className="mb-4 mt-1 text-sm text-muted-foreground">
@@ -172,6 +184,49 @@ export default async function SettingsPage() {
             ))}
           </ul>
           {owner ? <LocationForm /> : null}
+        </section>
+        <section className="rounded-2xl border border-border bg-surface p-6">
+          <details>
+            <summary className="cursor-pointer font-semibold">
+              Photo credits ({getAllPhotoCredits().length})
+            </summary>
+            <p className="mb-3 mt-2 text-sm text-muted-foreground">
+              The bundled cocktail and ingredient photos come from Wikimedia
+              Commons and are resized or cropped for display.
+            </p>
+            <ul className="space-y-1.5 text-sm">
+              {getAllPhotoCredits().map((credit) => (
+                <li key={credit.name}>
+                  <span className="font-medium">{credit.name}</span>
+                  <span className="text-muted-foreground">
+                    {" "}
+                    · {credit.author} ·{" "}
+                  </span>
+                  {credit.licenseUrl ? (
+                    <a
+                      className="underline"
+                      href={credit.licenseUrl}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      {credit.license}
+                    </a>
+                  ) : (
+                    <span>{credit.license}</span>
+                  )}
+                  <span className="text-muted-foreground"> · </span>
+                  <a
+                    className="underline"
+                    href={credit.source}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    source
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </details>
         </section>
         <section className="rounded-2xl border border-border bg-surface p-6">
           <h2 className="mb-4 font-semibold">Accept a workspace invitation</h2>

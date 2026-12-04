@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { z } from "zod";
 import { WorkspaceNav } from "@/components/workspace-nav";
+import { getVolumeUnit } from "@/data/volume-unit";
 import { requireWorkspace } from "@/data/workspace";
-import { formatQuantity } from "@/domain/units";
+import { renderQuantity } from "@/components/quantity";
 
 type Report = {
   drinks: number;
@@ -29,6 +30,7 @@ export default async function ReportsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { supabase, location } = await requireWorkspace();
+  const volumeUnit = await getVolumeUnit();
   const params = await searchParams;
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: location.timezone,
@@ -137,7 +139,7 @@ export default async function ReportsPage({
                     key={`${p.label}-${p.unit}`}
                   >
                     <span>{p.label}</span>
-                    <span>{formatQuantity(p.quantity, p.unit)}</span>
+                    <span>{renderQuantity(p.quantity, p.unit, volumeUnit)}</span>
                   </p>
                 ))}
               </section>
@@ -164,7 +166,7 @@ export default async function ReportsPage({
                       {event.ingredients.map((i, index) => (
                         <li key={index}>
                           {i.ingredient}: {i.product} ·{" "}
-                          {formatQuantity(i.quantity, i.unit)}
+                          {renderQuantity(i.quantity, i.unit, volumeUnit)}
                         </li>
                       ))}
                     </ul>

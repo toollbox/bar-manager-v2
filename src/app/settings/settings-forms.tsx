@@ -10,6 +10,7 @@ import {
   revokeInvitation,
   setMemberName,
   saveDisplayName,
+  saveVolumeUnit,
   setSignupsEnabled,
   type SettingsState,
 } from "./actions";
@@ -262,6 +263,47 @@ export function MemberNameForm({
           Save name
         </button>
       </div>
+      <Feedback state={state} />
+    </form>
+  );
+}
+export function VolumeUnitForm({ current }: { current: "ml" | "fl_oz" }) {
+  const [state, action, pending] = useActionState(
+    saveVolumeUnit,
+    {} as SettingsState,
+  );
+  const options = [
+    { value: "ml", label: "Milliliters (ml)", example: "50 ml (1.7 fl oz)" },
+    { value: "fl_oz", label: "Fluid ounces (fl oz)", example: "1.7 fl oz (50 ml)" },
+  ] as const;
+  return (
+    <form action={action}>
+      <fieldset className="flex flex-wrap gap-3" disabled={pending}>
+        <legend className="sr-only">Volume units</legend>
+        {options.map((option) => (
+          <label
+            className="flex min-w-56 cursor-pointer items-start gap-3 rounded-xl border border-border p-3 has-[:checked]:border-primary has-[:checked]:ring-2 has-[:checked]:ring-primary/25"
+            key={option.value}
+          >
+            <input
+              className="mt-1"
+              defaultChecked={current === option.value}
+              name="volumeUnit"
+              type="radio"
+              value={option.value}
+            />
+            <span>
+              <span className="block text-sm font-medium">{option.label}</span>
+              <span className="block text-xs text-muted-foreground">
+                Shown as {option.example}
+              </span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <button className={`${button} mt-3`} disabled={pending}>
+        Save units
+      </button>
       <Feedback state={state} />
     </form>
   );

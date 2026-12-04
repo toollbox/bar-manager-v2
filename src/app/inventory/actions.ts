@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { getVolumeUnit } from "@/data/volume-unit";
 import { revalidateWorkspace } from "@/lib/revalidate-workspace";
 
 import { MANAGER_ROLES, requireRole } from "@/data/auth";
@@ -272,7 +273,7 @@ export async function recordStockMovement(
   revalidateWorkspace();
   return {
     status: "success",
-    message: `Movement recorded. New balance: ${formatStockQuantity(Number(balance), unit, measurement.stockUnit)}.`,
+    message: `Movement recorded. New balance: ${formatStockQuantity(Number(balance), unit, measurement.stockUnit, await getVolumeUnit())}.`,
   };
 }
 

@@ -5,7 +5,12 @@ import { z } from "zod";
 import { revalidateWorkspace } from "@/lib/revalidate-workspace";
 
 import { MANAGER_ROLES, requireRole } from "@/data/auth";
-import { cocktailSchema, recipeLineSchema } from "@/domain/cocktails";
+import {
+  cocktailSchema,
+  MAX_RECIPE_LINES,
+  newRecipeLineSchema,
+  recipeLineSchema,
+} from "@/domain/cocktails";
 import { getIngredientUnit } from "@/data/measurement";
 import { toBaseQuantity } from "@/domain/units";
 
@@ -13,6 +18,8 @@ export type CocktailFormState = {
   status?: "success" | "error";
   message?: string;
   errors?: Record<string, string[]>;
+  /** The new cocktail's id after a successful create, so a photo can be attached. */
+  cocktailId?: string;
 };
 
 async function requireRecipeManager() {
@@ -30,35 +37,104 @@ function cocktailInput(formData: FormData) {
   });
 }
 
-export async function createCocktail(
+export async function createCocktailWithRecipe(
   _state: CocktailFormState,
   formData: FormData,
 ): Promise<CocktailFormState> {
-  const result = cocktailInput(formData);
-  if (!result.success)
-    return { status: "error", errors: result.error.flatten().fieldErrors };
+  const details = cocktailInput(formData);
+  if (!details.success)
+    return { status: "error", errors: details.error.flatten().fieldErrors };
+
+  // Each ingredient row posts its fields with a "-<key>" suffix; "lineKeys"
+  // lists the keys of the rows the person left in the form, in order.
+  const keys = String(formData.get("lineKeys") ?? "")
+    .split(",")
+    .filter((key) => /^\d+$/.test(key))
+    .slice(0, MAX_RECIPE_LINES);
+  if (keys.length === 0)
+    return { status: "error", message: "Add at least one ingredient." };
+  const lines = [];
+  for (const [index, key] of keys.entries()) {
+    const line = newRecipeLineSchema.safeParse({
+      ingredientId: formData.get(`ingredientId-${key}`),
+      preferredProductId: formData.get(`preferredProductId-${key}`),
+      selectionPolicy: formData.get(`selectionPolicy-${key}`),
+      quantityInBaseUnit: formData.get(`quantityInBaseUnit-${key}`),
+      quantityUnit: formData.get(`quantityUnit-${key}`),
+      notes: formData.get(`notes-${key}`),
+    });
+    if (!line.success)
+      return {
+        status: "error",
+        message: `Ingredient ${index + 1}: ${line.error.issues[0]?.message ?? "check the values."}`,
+      };
+    lines.push(line.data);
+  }
+  if (new Set(lines.map((line) => line.ingredientId)).size !== lines.length)
+    return {
+      status: "error",
+      message: "Each ingredient can only be used once in a recipe.",
+    };
+
   const { supabase, membership } = await requireRecipeManager();
-  const { error } = await supabase.from("cocktails").insert({
-    organization_id: membership.organization_id,
-    name: result.data.name,
-    description: result.data.description ?? null,
-    instructions: result.data.instructions,
-    glassware: result.data.glassware ?? null,
-    garnish: result.data.garnish ?? null,
-    image_url: result.data.imageUrl ?? null,
-  });
+  const recipeLines = [];
+  for (const [index, line] of lines.entries()) {
+    const unit = await getIngredientUnit(
+      supabase,
+      membership.organization_id,
+      line.ingredientId,
+    );
+    if (!unit)
+      return {
+        status: "error",
+        message: `Ingredient ${index + 1} was not found.`,
+      };
+    let quantity;
+    try {
+      quantity = toBaseQuantity(line.quantityInBaseUnit, line.quantityUnit, unit);
+    } catch (error) {
+      return {
+        status: "error",
+        message: `Ingredient ${index + 1}: ${error instanceof Error ? error.message : "check the amount unit."}`,
+      };
+    }
+    recipeLines.push({
+      ingredient_id: line.ingredientId,
+      preferred_product_id: line.preferredProductId ?? "",
+      selection_policy: line.selectionPolicy,
+      quantity_in_base_unit: quantity,
+      notes: line.notes ?? "",
+    });
+  }
+
+  const { data: cocktailId, error } = await supabase.rpc(
+    "create_cocktail_with_recipe",
+    {
+      target_organization_id: membership.organization_id,
+      cocktail_name: details.data.name,
+      cocktail_description: details.data.description ?? "",
+      cocktail_instructions: details.data.instructions,
+      cocktail_glassware: details.data.glassware ?? "",
+      cocktail_garnish: details.data.garnish ?? "",
+      cocktail_image_url: details.data.imageUrl ?? "",
+      recipe_lines: recipeLines,
+    },
+  );
   if (error)
     return {
       status: "error",
       message:
         error.code === "23505"
           ? "A cocktail with this name already exists."
-          : "Could not create the cocktail.",
+          : error.code === "23503"
+            ? "A chosen product does not match its ingredient."
+            : "Could not create the cocktail. Nothing was saved.",
     };
   revalidateWorkspace();
   return {
     status: "success",
-    message: `${result.data.name} was created. Add its recipe below.`,
+    message: `${details.data.name} was created with ${recipeLines.length} ingredient${recipeLines.length === 1 ? "" : "s"}.`,
+    cocktailId: cocktailId ?? undefined,
   };
 }
 

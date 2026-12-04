@@ -708,6 +708,134 @@ export async function runIntegration() {
     assert.equal(await listed(), "Own Name");
     console.log("PASS: owners can name team members per workspace, and nobody else can");
 
+    // Creating a cocktail with its whole createRecipe is all-or-nothing.
+    const { data: pantryItems } = await api
+      .from("ingredients")
+      .select("id, name")
+      .eq("organization_id", org)
+      .in("name", ["Vodka", "Gin", "Lime Juice"]);
+    assert.ok(pantryItems.length >= 2, "starter ingredients exist");
+    const [ingA, ingB] = pantryItems;
+    const { data: wrongProduct } = await api
+      .from("inventory_products")
+      .select("id")
+      .eq("organization_id", org)
+      .neq("ingredient_id", ingA.id)
+      .limit(1)
+      .single();
+    const createRecipe = (name, lines) =>
+      api.rpc("create_cocktail_with_recipe", {
+        target_organization_id: org,
+        cocktail_name: name,
+        cocktail_description: "",
+        cocktail_instructions: "Stir.",
+        cocktail_glassware: "",
+        cocktail_garnish: "",
+        cocktail_image_url: "",
+        recipe_lines: lines,
+      });
+    const recipeLine = (ingredient, extra = {}) => ({
+      ingredient_id: ingredient.id,
+      preferred_product_id: "",
+      selection_policy: "any_product",
+      quantity_in_base_unit: 30,
+      notes: "",
+      ...extra,
+    });
+    const countRecipes = async (name) =>
+      (await f.admin.from("cocktails").select("id").eq("organization_id", org).eq("name", name))
+        .data.length;
+    const madeCocktail = await createRecipe("One Step", [recipeLine(ingA), recipeLine(ingB, { notes: "Fresh" })]);
+    assert.equal(madeCocktail.error, null);
+    const madeCocktailLines = await f.admin
+      .from("cocktail_ingredients")
+      .select("ingredient_id, quantity_in_base_unit, notes")
+      .eq("cocktail_id", madeCocktail.data);
+    assert.equal(madeCocktailLines.data.length, 2, "both lines were saved with the cocktail");
+    for (const [label, name, lines] of [
+      ["the same ingredient twice", "Twice", [recipeLine(ingA), recipeLine(ingA)]],
+      [
+        "a product that does not belong to the ingredient",
+        "Mismatch",
+        [
+          recipeLine(ingB),
+          recipeLine(ingA, { selection_policy: "prefer_product", preferred_product_id: wrongProduct.id }),
+        ],
+      ],
+      ["a missing product for a brand rule", "No product", [recipeLine(ingA, { selection_policy: "require_product" })]],
+      ["a zero amount", "Zero", [recipeLine(ingB), recipeLine(ingA, { quantity_in_base_unit: 0 })]],
+      ["no ingredients at all", "Empty", []],
+    ]) {
+      assert.ok((await createRecipe(name, lines)).error, `refuses ${label}`);
+      assert.equal(await countRecipes(name), 0, `no cocktail is left behind after ${label}`);
+    }
+    assert.ok((await createRecipe("One Step", [recipeLine(ingA)])).error, "a duplicate name is refused");
+    assert.equal(await countRecipes("One Step"), 1);
+    const asBartender = await staff.api.rpc("create_cocktail_with_recipe", {
+      target_organization_id: org,
+      cocktail_name: "Not Allowed",
+      cocktail_description: "",
+      cocktail_instructions: "Stir.",
+      cocktail_glassware: "",
+      cocktail_garnish: "",
+      cocktail_image_url: "",
+      recipe_lines: [recipeLine(ingA)],
+    });
+    assert.ok(asBartender.error, "bartenders cannot create cocktails");
+    assert.equal(await countRecipes("Not Allowed"), 0);
+    const foreign = await rival.api.rpc("create_cocktail_with_recipe", {
+      target_organization_id: org,
+      cocktail_name: "Foreign",
+      cocktail_description: "",
+      cocktail_instructions: "Stir.",
+      cocktail_glassware: "",
+      cocktail_garnish: "",
+      cocktail_image_url: "",
+      recipe_lines: [recipeLine(ingA)],
+    });
+    assert.ok(foreign.error, "another bar's owner cannot create cocktails here");
+    assert.equal(await countRecipes("Foreign"), 0);
+    console.log("PASS: a cocktail and its recipe are created together or not at all");
+
+    // Volume unit preference: only ml or fl_oz, only your own row.
+    for (const unit of ["fl_oz", "ml"]) {
+      assert.equal(
+        (
+          await f.owner.api
+            .from("user_preferences")
+            .upsert({ user_id: f.owner.id, volume_unit: unit })
+        ).error,
+        null,
+      );
+      const saved = await f.owner.api
+        .from("user_preferences")
+        .select("volume_unit, display_name")
+        .eq("user_id", f.owner.id)
+        .single();
+      assert.equal(saved.data.volume_unit, unit);
+      assert.equal(saved.data.display_name, "Owner Person", "name is kept");
+    }
+    assert.ok(
+      (
+        await f.owner.api
+          .from("user_preferences")
+          .upsert({ user_id: f.owner.id, volume_unit: "gallons" })
+      ).error,
+      "other units are rejected",
+    );
+    assert.deepEqual(
+      (
+        await unnamed.api
+          .from("user_preferences")
+          .update({ volume_unit: "fl_oz" })
+          .eq("user_id", f.owner.id)
+          .select()
+      ).data ?? [],
+      [],
+      "nobody can change someone else's unit",
+    );
+    console.log("PASS: volume unit preference accepts ml or fl oz and stays private");
+
     // Instance-wide sign-up control, enforced by a trigger on auth.users.
     const original = await f.admin
       .from("app_settings")

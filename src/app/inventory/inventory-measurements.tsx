@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { QuantityField } from "@/components/quantity-field";
+import { useVolumeUnit } from "@/components/volume-unit-context";
 import {
+  effectiveLiquidUnit,
   resolveStockUnit,
   type BaseUnit,
   type InputUnit,
@@ -27,7 +29,12 @@ export function InventoryMeasurements({
   inputClass: string;
   editing?: boolean;
 }) {
-  const savedUnit = resolveStockUnit(baseUnit, stockUnit);
+  const preference = useVolumeUnit();
+  const savedUnit = effectiveLiquidUnit(
+    baseUnit,
+    resolveStockUnit(baseUnit, stockUnit),
+    preference,
+  );
   const [choice, setChoice] = useState({ savedUnit, unit: savedUnit });
   const unit = choice.savedUnit === savedUnit ? choice.unit : savedUnit;
   const ref = useRef<HTMLDivElement>(null);

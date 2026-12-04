@@ -3,13 +3,15 @@ import Link from "next/link";
 
 import { StarterBarCard } from "@/app/dashboard/starter-bar-card";
 import { fetchAll } from "@/data/paginate";
+import { getVolumeUnit } from "@/data/volume-unit";
 import { requireWorkspace } from "@/data/workspace";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { isStarterBarEnabled } from "@/lib/env";
-import { formatStockQuantity } from "@/domain/units";
+import { renderStock } from "@/components/quantity";
 
 export default async function DashboardPage() {
   const { supabase, membership, location } = await requireWorkspace();
+  const volumeUnit = await getVolumeUnit();
   const { data: organization, error: organizationError } = await supabase
     .from("organizations")
     .select("name")
@@ -190,13 +192,13 @@ export default async function DashboardPage() {
                         : "Unknown product"}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      {formatStockQuantity(
+                      {renderStock(
                         balances.get(item.inventory_product_id) ?? 0,
                         product
                           ? (ingredientMap.get(product.ingredient_id)
                               ?.base_unit ?? "each")
                           : "each",
-                        product?.stock_unit,
+                        product?.stock_unit, volumeUnit
                       )}{" "}
                       remaining
                     </span>

@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  effectiveLiquidUnit,
   formatQuantity,
   formatStockQuantity,
+  quantityParts,
+  roundMillilitres,
+  roundOunces,
   resolveStockUnit,
   fromBaseQuantity,
   measurementUnitSchema,
@@ -44,26 +48,52 @@ describe("US fluid ounce measurements", () => {
     expect(measurementUnitSchema.safeParse(null).data).toBeUndefined();
   });
 
-  it("shows both liquid units with rounded, locale-stable display text", () => {
-    expect(formatQuantity(50, "ml")).toBe("50 ml (≈1.69 fl oz)");
-    expect(formatQuantity(120, "ml")).toBe("120 ml (≈4.06 fl oz)");
-    expect(formatQuantity(750, "ml")).toBe("750 ml (≈25.36 fl oz)");
-    expect(formatQuantity(0, "ml")).toBe("0 ml (≈0 fl oz)");
-    expect(formatQuantity(-44.36029434375, "ml")).toBe(
-      "-44.36 ml (≈-1.5 fl oz)",
-    );
+  it("shows the preferred unit first and the other in parentheses, rounded", () => {
+    expect(formatQuantity(50, "ml")).toBe("50 ml (1.7 fl oz)");
+    expect(formatQuantity(120, "ml")).toBe("120 ml (4 fl oz)");
+    expect(formatQuantity(50, "ml", "fl_oz")).toBe("1.7 fl oz (50 ml)");
+    expect(formatQuantity(120, "ml", "fl_oz")).toBe("4 fl oz (120 ml)");
+    expect(formatQuantity(750, "ml")).toBe("750 ml (25.4 fl oz)");
+    expect(formatQuantity(2250, "ml", "fl_oz")).toBe("76.1 fl oz (2,250 ml)");
+    expect(formatQuantity(0, "ml")).toBe("0 ml (0 fl oz)");
+    expect(formatQuantity(-44.36029434375, "ml")).toBe("-44.4 ml (-1.5 fl oz)");
     expect(unitLabel("ml")).toBe("ml");
     expect(unitLabel("fl_oz")).toBe("fl oz");
   });
 
-  it("shows inventory in only the selected compatible unit", () => {
-    expect(formatStockQuantity(400, "ml", "ml")).toBe("400 ml");
-    expect(
-      formatStockQuantity(toBaseQuantity(13, "fl_oz", "ml"), "ml", "fl_oz"),
-    ).toBe("13 fl oz");
-    expect(formatStockQuantity(400, "ml")).toBe("400 ml");
+  it("rounds ounces to whole numbers, bar quarters, or one decimal", () => {
+    expect(roundOunces(4.06)).toBe(4);
+    expect(roundOunces(1.69)).toBe(1.7);
+    expect(roundOunces(2.96)).toBe(3);
+    expect(roundOunces(0.75)).toBe(0.75);
+    expect(roundOunces(0.25)).toBe(0.25);
+    expect(roundOunces(toBaseQuantity(1.5, "fl_oz", "ml") / ML_PER_US_FL_OZ)).toBe(1.5);
+    expect(roundOunces(0.84)).toBe(0.8);
+    expect(roundOunces(-4.06)).toBe(-4);
+  });
+
+  it("rounds millilitres to one decimal below 100 and whole numbers above", () => {
+    expect(roundMillilitres(44.36029434375)).toBe(44.4);
+    expect(roundMillilitres(7.386)).toBe(7.4);
+    expect(roundMillilitres(354.88235475)).toBe(355);
+    expect(roundMillilitres(50)).toBe(50);
+  });
+
+  it("splits a quantity so the other unit can be styled lighter", () => {
+    expect(quantityParts(50, "ml")).toEqual({ primary: "50 ml", secondary: "1.7 fl oz" });
+    expect(quantityParts(50, "ml", "fl_oz")).toEqual({ primary: "1.7 fl oz", secondary: "50 ml" });
+    expect(quantityParts(100, "g")).toEqual({ primary: "100 g", secondary: null });
+    expect(quantityParts(8, "each")).toEqual({ primary: "8 each", secondary: null });
+  });
+
+  it("applies the setting to stock amounts too, regardless of a product's stored unit", () => {
+    expect(formatStockQuantity(400, "ml", "ml")).toBe("400 ml (13.5 fl oz)");
+    expect(formatStockQuantity(400, "ml", "fl_oz", "fl_oz")).toBe("13.5 fl oz (400 ml)");
+    expect(formatStockQuantity(400, "ml", "ml", "fl_oz")).toBe("13.5 fl oz (400 ml)");
     expect(formatStockQuantity(8, "each", "each")).toBe("8 each");
     expect(formatStockQuantity(100, "g", "g")).toBe("100 g");
+    expect(effectiveLiquidUnit("ml", "ml", "fl_oz")).toBe("fl_oz");
+    expect(effectiveLiquidUnit("g", "g", "fl_oz")).toBe("g");
     expect(fromBaseQuantity(354.88235475, "fl_oz", "ml")).toBe(12);
     expect(() => resolveStockUnit("ml", "each")).toThrow(/does not match/);
   });

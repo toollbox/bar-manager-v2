@@ -3,6 +3,7 @@
 import { ArrowDownToLine, Plus, Tag } from "lucide-react";
 import { useActionState, useState } from "react";
 import { QuantityField } from "@/components/quantity-field";
+import { useVolumeUnit } from "@/components/volume-unit-context";
 import {
   formatStockQuantity,
   resolveStockUnit,
@@ -209,6 +210,7 @@ export function StockMovementForm({
   products: StockProduct[];
   locationId: string;
 }) {
+  const volumeUnit = useVolumeUnit();
   const [state, action, pending] = useActionState(
     recordStockMovement,
     initialState,
@@ -243,6 +245,7 @@ export function StockMovementForm({
                 product.quantity,
                 product.unit,
                 product.stockUnit,
+                volumeUnit,
               )}
             </option>
           ))}

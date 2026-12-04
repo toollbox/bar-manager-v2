@@ -5,14 +5,18 @@ import { CatalogImage } from "@/app/inventory/catalog-image";
 import { MakeDrinkForm } from "@/app/service/make-drink-form";
 import { ServiceMenu } from "@/app/service/service-menu";
 import { fetchAll } from "@/data/paginate";
+import { findGlass } from "@/domain/glassware";
+import { getVolumeUnit } from "@/data/volume-unit";
 import { requireWorkspace } from "@/data/workspace";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { calculateCocktailAvailability } from "@/domain/availability";
-import { formatQuantity } from "@/domain/units";
+import { GlassIcon } from "@/components/glass-icon";
+import { renderQuantity } from "@/components/quantity";
 import { getCocktailPhoto, getDefaultCatalogImage } from "@/lib/catalog-images";
 
 export default async function ServicePage() {
   const { supabase, membership, location } = await requireWorkspace();
+  const volumeUnit = await getVolumeUnit();
 
   const [
     cocktailsResult,
@@ -203,7 +207,7 @@ export default async function ServicePage() {
         <h1 className="mt-0.5 text-2xl font-semibold tracking-[-0.03em]">
           What can we make?
         </h1>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+        <p className="mt-1 max-w-4xl text-sm text-muted-foreground">
           Availability uses current stock and recipe brand rules. Preferred
           products appear first, followed by valid substitutions.
         </p>
@@ -279,6 +283,26 @@ export default async function ServicePage() {
                       <p className="mt-3 whitespace-pre-line text-sm text-secondary">
                         {cocktail.instructions}
                       </p>
+                      {cocktail.glassware ? (
+                        <p className="mt-3 flex items-center gap-3 text-sm">
+                          <GlassIcon
+                            className="shrink-0 text-secondary"
+                            glass={findGlass(cocktail.glassware)}
+                            height={40}
+                          />
+                          <span>
+                            <span className="block font-semibold">
+                              {findGlass(cocktail.glassware)?.name ??
+                                cocktail.glassware}
+                            </span>
+                            {cocktail.garnish ? (
+                              <span className="block text-xs text-muted-foreground">
+                                Garnish: {cocktail.garnish}
+                              </span>
+                            ) : null}
+                          </span>
+                        </p>
+                      ) : null}
                       <p
                         className={`mt-3 text-xs font-semibold ${cocktail.availability.canMake ? "text-success" : "text-warning"}`}
                       >
@@ -324,13 +348,13 @@ export default async function ServicePage() {
                           <div className="py-4" key={line.lineId}>
                             <div className="flex items-center justify-between gap-3">
                               <p className="text-sm font-semibold">
-                                {formatQuantity(line.required, line.unit)}{" "}
+                                {renderQuantity(line.required, line.unit, volumeUnit)}{" "}
                                 {line.ingredientName}
                               </p>
                               <span
                                 className={`text-xs font-semibold ${line.canMake ? "text-success" : "text-danger"}`}
                               >
-                                {formatQuantity(line.available, line.unit)}{" "}
+                                {renderQuantity(line.available, line.unit, volumeUnit)}{" "}
                                 across eligible products
                               </span>
                             </div>
@@ -342,9 +366,9 @@ export default async function ServicePage() {
                                     key={product.id}
                                   >
                                     {product.label} ·{" "}
-                                    {formatQuantity(
+                                    {renderQuantity(
                                       product.quantity,
-                                      line.unit,
+                                      line.unit, volumeUnit
                                     )}
                                     {index === 0 &&
                                     line.preferredProductId === product.id

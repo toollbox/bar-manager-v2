@@ -4,6 +4,8 @@ import { Check, Martini } from "lucide-react";
 import { useActionState, useState } from "react";
 
 import { makeCocktail, type ProductionState } from "@/app/service/actions";
+import { renderQuantity } from "@/components/quantity";
+import { useVolumeUnit } from "@/components/volume-unit-context";
 import type { LineAvailability } from "@/domain/availability";
 import { resolveServiceSelections } from "@/domain/service-selection";
 import { formatQuantity } from "@/domain/units";
@@ -23,6 +25,7 @@ export function MakeDrinkForm({
   lines: LineAvailability[];
   requestId: string;
 }) {
+  const volumeUnit = useVolumeUnit();
   const [quantity, setQuantity] = useState(1);
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [showMessage, setShowMessage] = useState(true);
@@ -92,7 +95,7 @@ export function MakeDrinkForm({
             key={line.lineId}
           >
             {line.ingredientName} ·{" "}
-            {formatQuantity(line.required * quantity, line.unit)}
+            {renderQuantity(line.required * quantity, line.unit, volumeUnit)}
             <select
               className="mt-1.5 w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm font-normal"
               disabled={pending}
@@ -116,7 +119,7 @@ export function MakeDrinkForm({
                     value={product.id}
                   >
                     {product.label} ·{" "}
-                    {formatQuantity(product.quantity, line.unit)}
+                    {formatQuantity(product.quantity, line.unit, volumeUnit)}
                     {enough ? "" : " · insufficient"}
                   </option>
                 );

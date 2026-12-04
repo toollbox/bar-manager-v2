@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
+import { VolumeUnitProvider } from "@/components/volume-unit-context";
 import { getCurrentTheme } from "@/data/theme";
+import { getVolumeUnit } from "@/data/volume-unit";
 import { getTheme } from "@/domain/themes";
 import "./globals.css";
 
@@ -11,6 +13,7 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const theme = getTheme(await getCurrentTheme());
+  const volumeUnit = await getVolumeUnit();
   return (
     <html
       lang="en"
@@ -18,7 +21,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       data-theme={theme.id}
       style={theme.variables as CSSProperties}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <VolumeUnitProvider value={volumeUnit}>{children}</VolumeUnitProvider>
+      </body>
     </html>
   );
 }
