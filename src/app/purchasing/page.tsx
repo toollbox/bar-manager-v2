@@ -116,26 +116,28 @@ export default async function PurchasingPage() {
           Suggestions refill low products to their target level and round up to
           whole bottles when package size is known.
         </p>
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
-          <div className="rounded-2xl border border-border bg-surface p-5">
-            <p className="text-sm text-muted-foreground">Products to order</p>
-            <p className="mt-2 text-3xl font-semibold">{lowRows.length}</p>
+        <div
+          className={`mt-6 grid gap-3 ${canReceive ? "sm:grid-cols-[repeat(3,minmax(0,1fr))]" : "sm:grid-cols-[repeat(2,minmax(0,1fr))]"}`}
+        >
+          <div className="flex h-[4.5rem] min-w-0 flex-col justify-center rounded-xl border border-border bg-surface px-4">
+            <p className="text-xs text-muted-foreground">Products to order</p>
+            <h2 className="mt-0.5 font-semibold">{lowRows.length}</h2>
           </div>
-          <div className="rounded-2xl border border-border bg-surface p-5">
-            <p className="text-sm text-muted-foreground">Location</p>
-            <p className="mt-2 text-lg font-semibold">{location.name}</p>
+          <div className="flex h-[4.5rem] min-w-0 flex-col justify-center rounded-xl border border-border bg-surface px-4">
+            <p className="text-xs text-muted-foreground">Location</p>
+            <h2 className="mt-0.5 truncate font-semibold">{location.name}</h2>
           </div>
+          {canReceive ? (
+            <ScanToFind
+              items={rows.map((row) => ({
+                id: row.id,
+                label: `${row.brand} ${row.name}`,
+                barcode: row.barcode,
+                due: row.isLow,
+              }))}
+            />
+          ) : null}
         </div>
-        {canReceive ? (
-          <ScanToFind
-            items={rows.map((row) => ({
-              id: row.id,
-              label: `${row.brand} ${row.name}`,
-              barcode: row.barcode,
-              due: row.isLow,
-            }))}
-          />
-        ) : null}
         {lowRows.length === 0 ? (
           <div className="mt-6 rounded-2xl border border-border bg-surface px-6 py-16 text-center">
             <CircleCheck className="mx-auto text-success" size={32} />

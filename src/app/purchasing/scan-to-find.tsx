@@ -36,13 +36,20 @@ export function ScanToFind({ items }: { items: Item[] }) {
   }
 
   return (
-    <div className="mt-6 flex flex-wrap items-center gap-3">
-      <ScanBarcodeButton label="Scan delivery" onBarcode={find} />
+    <>
+      <ScanBarcodeButton
+        className="flex h-[4.5rem] min-w-0 items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-secondary hover:bg-surface-muted"
+        label="Scan delivery"
+        onBarcode={find}
+      />
       {message ? (
-        <p aria-live="polite" className="text-sm text-muted-foreground">
+        <p
+          aria-live="polite"
+          className="text-sm text-muted-foreground sm:col-span-full"
+        >
           {message}
         </p>
       ) : null}
-    </div>
+    </>
   );
 }

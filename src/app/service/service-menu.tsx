@@ -1,7 +1,7 @@
 "use client";
 
-import { GlassWater, Search, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { GlassWater, Search, Wine, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 
 type ServiceDrink = {
   id: string;
@@ -48,6 +48,19 @@ export function ServiceMenu({ drinks }: { drinks: ServiceDrink[] }) {
   const [search, setSearch] = useState("");
   const [baseSpirit, setBaseSpirit] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!selectedId) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSelectedId(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [selectedId]);
   const selected = drinks.find((drink) => drink.id === selectedId) ?? null;
   const spirits = Array.from(
     new Map(
@@ -70,7 +83,10 @@ export function ServiceMenu({ drinks }: { drinks: ServiceDrink[] }) {
       <div className="rounded-2xl border border-border bg-surface p-4">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
           <label className="flex-1 text-xs font-semibold text-secondary">
-            Search drinks
+            <span className="flex items-center gap-1.5">
+              <GlassWater aria-hidden="true" size={14} />
+              Search drinks
+            </span>
             <div className="relative mt-1.5">
               <Search
                 aria-hidden="true"
@@ -87,7 +103,10 @@ export function ServiceMenu({ drinks }: { drinks: ServiceDrink[] }) {
             </div>
           </label>
           <label className="text-xs font-semibold text-secondary sm:w-52">
-            Base spirit
+            <span className="flex items-center gap-1.5">
+              <Wine aria-hidden="true" size={14} />
+              Base spirit
+            </span>
             <select
               className="mt-1.5 h-11 w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm font-normal"
               onChange={(event) => setBaseSpirit(event.target.value)}
@@ -123,9 +142,9 @@ export function ServiceMenu({ drinks }: { drinks: ServiceDrink[] }) {
         </p>
       </div>
 
-      <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_23rem]">
+      <div className="mt-5">
         <div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 min-[540px]:grid-cols-3 min-[700px]:grid-cols-4 min-[900px]:grid-cols-6">
             {drinks.map((drink) => {
               const isSelected = drink.id === selectedId;
               return (
@@ -184,46 +203,51 @@ export function ServiceMenu({ drinks }: { drinks: ServiceDrink[] }) {
           ) : null}
         </div>
 
-        <aside
-          aria-label="Drink details"
-          className={`${selected ? "fixed inset-x-0 bottom-[4.75rem] z-30 max-h-[72vh] min-[480px]:bottom-0 min-[480px]:left-[5.5rem]" : "hidden"} overflow-y-auto rounded-t-3xl border border-border bg-surface shadow-lg lg:sticky lg:top-4 lg:bottom-auto lg:left-auto lg:block lg:max-h-[calc(100vh-2rem)] lg:rounded-2xl lg:shadow-none`}
+        {/* The details open as a centred pop-up over a dimmed screen and stay
+            open until closed, so several drinks can be poured one after
+            another. The nav rail is covered too; the pop-up centres in the
+            space beside it. */}
+        <div
+          className={
+            selected
+              ? "fixed inset-0 z-50 flex items-end justify-center bg-black/55 pb-[4.75rem] min-[480px]:items-center min-[480px]:p-6 min-[480px]:pb-6 min-[480px]:pl-[7.5rem]"
+              : "hidden"
+          }
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setSelectedId(null);
+          }}
         >
-          {selected ? (
-            <div className="flex items-center justify-between gap-3 border-b border-border-subtle px-5 py-3">
-              <div className="min-w-0">
-                <p className="truncate text-lg font-semibold">
-                  {selected.name}
-                </p>
-                <StatusBadge drink={selected} />
+          <aside
+            aria-label="Drink details"
+            aria-modal="true"
+            className="max-h-full w-full max-w-5xl overflow-y-auto rounded-t-3xl border border-border bg-surface shadow-2xl min-[480px]:rounded-2xl"
+            role="dialog"
+          >
+            {selected ? (
+              <div className="flex items-center justify-between gap-3 border-b border-border-subtle px-5 py-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <p className="truncate text-lg font-semibold">
+                    {selected.name}
+                  </p>
+                  <StatusBadge drink={selected} />
+                </div>
+                <button
+                  aria-label="Close drink details"
+                  className="grid size-10 shrink-0 place-items-center rounded-xl text-secondary hover:bg-surface-subtle"
+                  onClick={() => setSelectedId(null)}
+                  type="button"
+                >
+                  <X size={20} />
+                </button>
               </div>
-              <button
-                aria-label="Close drink details"
-                className="grid size-10 shrink-0 place-items-center rounded-xl text-secondary hover:bg-surface-subtle lg:hidden"
-                onClick={() => setSelectedId(null)}
-                type="button"
-              >
-                <X size={20} />
-              </button>
-            </div>
-          ) : (
-            <div className="px-6 py-14 text-center">
-              <GlassWater
-                aria-hidden="true"
-                className="mx-auto text-muted-foreground"
-                size={30}
-              />
-              <p className="mt-3 font-semibold">Pick a drink</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Its recipe, the bottles it uses, and the pour form appear here.
-              </p>
-            </div>
-          )}
-          {drinks.map((drink) => (
-            <div hidden={drink.id !== selectedId} key={drink.id}>
-              {drink.details}
-            </div>
-          ))}
-        </aside>
+            ) : null}
+            {drinks.map((drink) => (
+              <div hidden={drink.id !== selectedId} key={drink.id}>
+                {drink.details}
+              </div>
+            ))}
+          </aside>
+        </div>
       </div>
     </section>
   );

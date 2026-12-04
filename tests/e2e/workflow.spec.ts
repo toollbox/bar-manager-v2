@@ -276,7 +276,8 @@ test("service cards expand, search and filter, and recalculate choices with quan
     await expect(vodka).not.toHaveValue("");
     await expect(vodka.locator("option:checked")).toHaveText(/Smirnoff/);
     await expect(make).toBeEnabled();
-    await tile.click();
+    // The pop-up covers the menu, so it is closed with its own button (or Esc).
+    await panel.getByRole("button", { name: "Close drink details" }).click();
     await expect(quantity).toHaveCount(0);
     await tile.click();
     await expect(quantity).toHaveValue("2");

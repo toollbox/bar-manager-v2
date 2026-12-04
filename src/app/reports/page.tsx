@@ -1,3 +1,4 @@
+import { History, Martini, Wine } from "lucide-react";
 import Link from "next/link";
 import { z } from "zod";
 import { PageHeader } from "@/components/page-header";
@@ -127,7 +128,10 @@ export default async function ReportsPage({
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               <section className="rounded-2xl bg-surface p-6">
-                <h2 className="mb-4 font-semibold">Popular cocktails</h2>
+                <h2 className="mb-4 flex items-center gap-2.5 font-semibold">
+                  <Martini className="shrink-0 text-secondary" size={18} />
+                  Popular cocktails
+                </h2>
                 {report.cocktails.map((c) => (
                   <p className="flex justify-between py-2 text-sm" key={c.name}>
                     <span>{c.name}</span>
@@ -136,7 +140,10 @@ export default async function ReportsPage({
                 ))}
               </section>
               <section className="rounded-2xl bg-surface p-6">
-                <h2 className="mb-4 font-semibold">Product consumption</h2>
+                <h2 className="mb-4 flex items-center gap-2.5 font-semibold">
+                  <Wine className="shrink-0 text-secondary" size={18} />
+                  Product consumption
+                </h2>
                 {report.usage.map((p) => (
                   <p
                     className="flex justify-between gap-3 py-2 text-sm"
@@ -151,7 +158,10 @@ export default async function ReportsPage({
               </section>
             </div>
             <section className="rounded-2xl bg-surface p-6">
-              <h2 className="mb-4 font-semibold">Production history</h2>
+              <h2 className="mb-4 flex items-center gap-2.5 font-semibold">
+                <History className="shrink-0 text-secondary" size={18} />
+                Production history
+              </h2>
               {!report.events ? (
                 <p className="text-sm text-muted-foreground">
                   No drinks recorded in this date range.

@@ -330,46 +330,6 @@ export default async function InventoryPage() {
           </section>
         ) : null}
 
-        {canManage ? (
-          <section
-            className="mt-8 scroll-mt-24 overflow-hidden rounded-2xl border border-border bg-surface"
-            id="stock-movement"
-          >
-            <details className="group">
-              <summary className="flex cursor-pointer list-none items-center gap-3 px-6 py-5 [&::-webkit-details-marker]:hidden">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-subtle text-secondary">
-                  <ArrowLeftRight size={19} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <h2 className="font-semibold">Record a stock movement</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Receive deliveries, record losses, or reconcile a physical
-                    count.
-                  </p>
-                </div>
-                <ChevronDown
-                  aria-hidden="true"
-                  className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
-                  size={20}
-                />
-              </summary>
-              <div className="border-t border-border-subtle p-6">
-                <StockMovementForm
-                  locationId={location.id}
-                  products={rows.map((row) => ({
-                    id: row.id,
-                    label: `${row.brand} ${row.name}`,
-                    unit: row.ingredient?.base_unit ?? "each",
-                    quantity: row.quantity,
-                    stockUnit: row.stock_unit,
-                    barcode: row.barcode,
-                  }))}
-                />
-              </div>
-            </details>
-          </section>
-        ) : null}
-
         <section className="mt-8 overflow-hidden rounded-2xl border border-border bg-surface">
           <details className="group" id="products-list">
             <summary className="flex cursor-pointer list-none items-center gap-3 px-6 py-5 [&::-webkit-details-marker]:hidden">
@@ -516,6 +476,46 @@ export default async function InventoryPage() {
             </div>
           </details>
         </section>
+
+        {canManage ? (
+          <section
+            className="mt-8 scroll-mt-24 overflow-hidden rounded-2xl border border-border bg-surface"
+            id="stock-movement"
+          >
+            <details className="group">
+              <summary className="flex cursor-pointer list-none items-center gap-3 px-6 py-5 [&::-webkit-details-marker]:hidden">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-subtle text-secondary">
+                  <ArrowLeftRight size={19} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-semibold">Record a stock movement</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Receive deliveries, record losses, or reconcile a physical
+                    count.
+                  </p>
+                </div>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                  size={20}
+                />
+              </summary>
+              <div className="border-t border-border-subtle p-6">
+                <StockMovementForm
+                  locationId={location.id}
+                  products={rows.map((row) => ({
+                    id: row.id,
+                    label: `${row.brand} ${row.name}`,
+                    unit: row.ingredient?.base_unit ?? "each",
+                    quantity: row.quantity,
+                    stockUnit: row.stock_unit,
+                    barcode: row.barcode,
+                  }))}
+                />
+              </div>
+            </details>
+          </section>
+        ) : null}
 
         <section className="mt-8 overflow-hidden rounded-2xl border border-border bg-surface">
           <details className="group">

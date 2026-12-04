@@ -1,3 +1,13 @@
+import {
+  Images,
+  KeyRound,
+  MailPlus,
+  MapPin,
+  Palette,
+  Ruler,
+  UserRound,
+  Users,
+} from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { requireWorkspace } from "@/data/workspace";
@@ -65,7 +75,10 @@ export default async function SettingsPage() {
       <div className="mx-auto max-w-5xl space-y-6 px-6 py-8">
         <h1 className="text-3xl font-semibold">Workspace settings</h1>
         <section className="rounded-2xl border border-border bg-surface p-6">
-          <h2 className="font-semibold">Units</h2>
+          <h2 className="flex items-center gap-2.5 font-semibold">
+            <Ruler className="shrink-0 text-secondary" size={18} />
+            Units
+          </h2>
           <p className="mb-4 mt-1 text-sm text-muted-foreground">
             Recipes, stock and every other volume are shown in this unit, with
             the other unit in parentheses. You can also switch from the top bar.
@@ -73,7 +86,10 @@ export default async function SettingsPage() {
           <VolumeUnitForm current={volumeUnit} />
         </section>
         <section className="rounded-2xl border border-border bg-surface p-6">
-          <h2 className="font-semibold">Your profile</h2>
+          <h2 className="flex items-center gap-2.5 font-semibold">
+            <UserRound className="shrink-0 text-secondary" size={18} />
+            Your profile
+          </h2>
           <p className="mb-4 mt-1 text-sm text-muted-foreground">
             This only changes how you are shown to your team.
           </p>
@@ -87,7 +103,11 @@ export default async function SettingsPage() {
           className="rounded-2xl border border-border bg-surface p-6"
           aria-labelledby="appearance-heading"
         >
-          <h2 id="appearance-heading" className="font-semibold">
+          <h2
+            id="appearance-heading"
+            className="flex items-center gap-2.5 font-semibold"
+          >
+            <Palette className="shrink-0 text-secondary" size={18} />
             Appearance
           </h2>
           <p className="mb-5 mt-1 text-sm text-muted-foreground">
@@ -96,7 +116,10 @@ export default async function SettingsPage() {
           <ThemeForm currentTheme={currentTheme} />
         </section>
         <section className="rounded-2xl border border-border bg-surface p-6">
-          <h2 className="mb-4 font-semibold">Team members</h2>
+          <h2 className="flex items-center gap-2.5 mb-4 font-semibold">
+            <Users className="shrink-0 text-secondary" size={18} />
+            Team members
+          </h2>
           <div className="divide-y divide-border-subtle">
             {members?.map((member) => (
               <div
@@ -164,7 +187,10 @@ export default async function SettingsPage() {
         </section>
         {instanceAdmin ? (
           <section className="rounded-2xl border border-border bg-surface p-6">
-            <h2 className="font-semibold">Account access</h2>
+            <h2 className="flex items-center gap-2.5 font-semibold">
+              <KeyRound className="shrink-0 text-secondary" size={18} />
+              Account access
+            </h2>
             <p className="mb-4 mt-1 text-sm text-muted-foreground">
               When sign-ups are closed, nobody can create an account unless you
               have invited their email address above. Your own account and
@@ -174,7 +200,10 @@ export default async function SettingsPage() {
           </section>
         ) : null}
         <section className="rounded-2xl border border-border bg-surface p-6">
-          <h2 className="mb-4 font-semibold">Locations</h2>
+          <h2 className="flex items-center gap-2.5 mb-4 font-semibold">
+            <MapPin className="shrink-0 text-secondary" size={18} />
+            Locations
+          </h2>
           <ul className="mb-5 space-y-2 text-sm">
             {locations.map((location) => (
               <li key={location.id}>
@@ -189,7 +218,8 @@ export default async function SettingsPage() {
         </section>
         <section className="rounded-2xl border border-border bg-surface p-6">
           <details>
-            <summary className="cursor-pointer font-semibold">
+            <summary className="flex cursor-pointer items-center gap-2.5 font-semibold">
+              <Images className="shrink-0 text-secondary" size={18} />
               Photo credits ({getAllPhotoCredits().length})
             </summary>
             <p className="mb-3 mt-2 text-sm text-muted-foreground">
@@ -231,7 +261,10 @@ export default async function SettingsPage() {
           </details>
         </section>
         <section className="rounded-2xl border border-border bg-surface p-6">
-          <h2 className="mb-4 font-semibold">Accept a workspace invitation</h2>
+          <h2 className="flex items-center gap-2.5 mb-4 font-semibold">
+            <MailPlus className="shrink-0 text-secondary" size={18} />
+            Accept a workspace invitation
+          </h2>
           <AcceptInvitationForm />
         </section>
       </div>

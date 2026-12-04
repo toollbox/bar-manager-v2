@@ -13,7 +13,7 @@ export async function openDrink(page: Page, name: string) {
 }
 
 export function drinkPanel(page: Page) {
-  return page.getByRole("complementary", {
+  return page.getByRole("dialog", {
     name: "Drink details",
     exact: true,
   });

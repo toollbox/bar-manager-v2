@@ -1,4 +1,5 @@
 import {
+  Archive,
   ArchiveRestore,
   ChevronDown,
   ChevronLeft,
@@ -419,6 +420,9 @@ export default async function CocktailsPage({
           <section className="mt-8 rounded-2xl border border-border bg-surface">
             <details className="group">
               <summary className="flex cursor-pointer list-none items-center gap-3 p-6 [&::-webkit-details-marker]:hidden">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-subtle text-secondary">
+                  <Archive size={19} />
+                </span>
                 <div className="min-w-0 flex-1">
                   <h2 className="font-semibold">Archived recipes</h2>
                   <p className="text-sm text-muted-foreground">

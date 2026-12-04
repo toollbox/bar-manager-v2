@@ -1,6 +1,6 @@
 "use client";
 
-import { Search, X } from "lucide-react";
+import { BookOpen, Search, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -36,7 +36,10 @@ export function RecipeSearch({ defaultValue }: { defaultValue: string }) {
       role="search"
     >
       <label className="block text-xs font-semibold text-secondary">
-        Search recipes
+        <span className="flex items-center gap-1.5">
+          <BookOpen aria-hidden="true" size={14} />
+          Search recipes
+        </span>
         <div className="relative mt-1.5">
           <Search
             aria-hidden="true"

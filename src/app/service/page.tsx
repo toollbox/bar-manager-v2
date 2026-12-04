@@ -1,4 +1,4 @@
-import { Martini, PackageSearch } from "lucide-react";
+import { ChevronDown, History, Martini, PackageSearch } from "lucide-react";
 import Link from "next/link";
 
 import { CatalogImage } from "@/app/inventory/catalog-image";
@@ -13,7 +13,7 @@ import { WorkspaceNav } from "@/components/workspace-nav";
 import { calculateCocktailAvailability } from "@/domain/availability";
 import { GlassIcon } from "@/components/glass-icon";
 import { renderQuantity } from "@/components/quantity";
-import { getCocktailPhoto, getDefaultCatalogImage } from "@/lib/catalog-images";
+import { getDefaultCatalogImage } from "@/lib/catalog-images";
 
 export default async function ServicePage() {
   const { supabase, membership, location } = await requireWorkspace();
@@ -221,10 +221,6 @@ export default async function ServicePage() {
         ) : (
           <ServiceMenu
             drinks={cocktails.map((cocktail) => {
-              const photo =
-                !cocktail.image_path && !cocktail.image_url
-                  ? getCocktailPhoto(cocktail.name)
-                  : undefined;
               return {
                 id: cocktail.id,
                 name: cocktail.name,
@@ -267,8 +263,8 @@ export default async function ServicePage() {
                   />
                 ),
                 details: (
-                  <>
-                    <div className="border-t border-border-subtle px-5 py-4">
+                  <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+                    <div className="border-t border-border-subtle px-5 py-4 lg:border-r">
                       <p className="text-sm text-muted-foreground">
                         {cocktail.description ||
                           [cocktail.glassware, cocktail.garnish]
@@ -306,149 +302,144 @@ export default async function ServicePage() {
                           ? `${cocktail.availability.maxServings} serving${cocktail.availability.maxServings === 1 ? "" : "s"} possible`
                           : "Cannot make right now"}
                       </p>
-                      {photo ? (
-                        <p className="mt-3 text-[10px] text-muted-foreground">
-                          Photo:{" "}
-                          <a
-                            className="underline"
-                            href={photo.source}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            {photo.author}
-                          </a>
-                          {" · "}
-                          {photo.licenseUrl ? (
-                            <a
-                              className="underline"
-                              href={photo.licenseUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              {photo.license}
-                            </a>
-                          ) : (
-                            photo.license
-                          )}
-                          {" · Resized/cropped for display."}
-                        </p>
+                    </div>
+                    <div>
+                      <div className="divide-y divide-border-subtle px-5 lg:border-t lg:border-border-subtle">
+                        {cocktail.availability.lines.length === 0 ? (
+                          <p className="py-5 text-sm text-warning">
+                            Recipe has no ingredients.
+                          </p>
+                        ) : (
+                          cocktail.availability.lines.map((line) => (
+                            <div className="py-4" key={line.lineId}>
+                              <div className="flex items-center justify-between gap-3">
+                                <p className="text-sm font-semibold">
+                                  {renderQuantity(
+                                    line.required,
+                                    line.unit,
+                                    volumeUnit,
+                                  )}{" "}
+                                  {line.ingredientName}
+                                </p>
+                                <span
+                                  className={`text-xs font-semibold ${line.canMake ? "text-success" : "text-danger"}`}
+                                >
+                                  {renderQuantity(
+                                    line.available,
+                                    line.unit,
+                                    volumeUnit,
+                                  )}{" "}
+                                  across eligible products
+                                </span>
+                              </div>
+                              {line.products.length ? (
+                                <div className="mt-2 flex flex-wrap gap-1.5">
+                                  {line.products.map((product, index) => (
+                                    <span
+                                      className={`rounded-full px-2.5 py-1 text-xs ${index === 0 && line.preferredProductId === product.id ? "bg-accent-soft text-accent-strong" : "bg-surface-subtle text-secondary"}`}
+                                      key={product.id}
+                                    >
+                                      {product.label} ·{" "}
+                                      {renderQuantity(
+                                        product.quantity,
+                                        line.unit,
+                                        volumeUnit,
+                                      )}
+                                      {index === 0 &&
+                                      line.preferredProductId === product.id
+                                        ? " · preferred"
+                                        : ""}
+                                      {levels.get(product.id)?.percent !=
+                                      null ? (
+                                        <span
+                                          aria-hidden="true"
+                                          className="ml-2 inline-block h-1.5 w-9 overflow-hidden rounded-full bg-border align-middle"
+                                          title={`${levels.get(product.id)?.percent}% of target stock`}
+                                        >
+                                          <span
+                                            className={`block h-full rounded-full ${levels.get(product.id)?.low ? "bg-warning" : "bg-success"}`}
+                                            style={{
+                                              width: `${levels.get(product.id)?.percent}%`,
+                                            }}
+                                          />
+                                        </span>
+                                      ) : null}
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : (
+                                <p className="mt-2 flex items-center gap-1.5 text-xs text-danger">
+                                  <PackageSearch size={14} />
+                                  No eligible product in stock
+                                </p>
+                              )}
+                            </div>
+                          ))
+                        )}
+                      </div>
+                      {cocktail.availability.canMake ? (
+                        <MakeDrinkForm
+                          requestId={crypto.randomUUID()}
+                          cocktailId={cocktail.id}
+                          lines={cocktail.availability.lines}
+                          locationId={location.id}
+                          maxServings={cocktail.availability.maxServings}
+                        />
                       ) : null}
                     </div>
-                    <div className="divide-y divide-border-subtle px-5">
-                      {cocktail.availability.lines.length === 0 ? (
-                        <p className="py-5 text-sm text-warning">
-                          Recipe has no ingredients.
-                        </p>
-                      ) : (
-                        cocktail.availability.lines.map((line) => (
-                          <div className="py-4" key={line.lineId}>
-                            <div className="flex items-center justify-between gap-3">
-                              <p className="text-sm font-semibold">
-                                {renderQuantity(
-                                  line.required,
-                                  line.unit,
-                                  volumeUnit,
-                                )}{" "}
-                                {line.ingredientName}
-                              </p>
-                              <span
-                                className={`text-xs font-semibold ${line.canMake ? "text-success" : "text-danger"}`}
-                              >
-                                {renderQuantity(
-                                  line.available,
-                                  line.unit,
-                                  volumeUnit,
-                                )}{" "}
-                                across eligible products
-                              </span>
-                            </div>
-                            {line.products.length ? (
-                              <div className="mt-2 flex flex-wrap gap-1.5">
-                                {line.products.map((product, index) => (
-                                  <span
-                                    className={`rounded-full px-2.5 py-1 text-xs ${index === 0 && line.preferredProductId === product.id ? "bg-accent-soft text-accent-strong" : "bg-surface-subtle text-secondary"}`}
-                                    key={product.id}
-                                  >
-                                    {product.label} ·{" "}
-                                    {renderQuantity(
-                                      product.quantity,
-                                      line.unit,
-                                      volumeUnit,
-                                    )}
-                                    {index === 0 &&
-                                    line.preferredProductId === product.id
-                                      ? " · preferred"
-                                      : ""}
-                                    {levels.get(product.id)?.percent != null ? (
-                                      <span
-                                        aria-hidden="true"
-                                        className="ml-2 inline-block h-1.5 w-9 overflow-hidden rounded-full bg-border align-middle"
-                                        title={`${levels.get(product.id)?.percent}% of target stock`}
-                                      >
-                                        <span
-                                          className={`block h-full rounded-full ${levels.get(product.id)?.low ? "bg-warning" : "bg-success"}`}
-                                          style={{
-                                            width: `${levels.get(product.id)?.percent}%`,
-                                          }}
-                                        />
-                                      </span>
-                                    ) : null}
-                                  </span>
-                                ))}
-                              </div>
-                            ) : (
-                              <p className="mt-2 flex items-center gap-1.5 text-xs text-danger">
-                                <PackageSearch size={14} />
-                                No eligible product in stock
-                              </p>
-                            )}
-                          </div>
-                        ))
-                      )}
-                    </div>
-                    {cocktail.availability.canMake ? (
-                      <MakeDrinkForm
-                        requestId={crypto.randomUUID()}
-                        cocktailId={cocktail.id}
-                        lines={cocktail.availability.lines}
-                        locationId={location.id}
-                        maxServings={cocktail.availability.maxServings}
-                      />
-                    ) : null}
-                  </>
+                  </div>
                 ),
               };
             })}
           />
         )}
         {(historyResult.data ?? []).length > 0 ? (
-          <section className="mt-8 rounded-2xl border border-border bg-surface">
-            <div className="border-b border-border-subtle px-6 py-4">
-              <h2 className="font-semibold">Recent production</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                The latest drinks recorded at {location.name}.
-              </p>
-            </div>
-            <div className="divide-y divide-border-subtle">
-              {(historyResult.data ?? []).map((production) => (
-                <div
-                  className="flex items-center justify-between px-6 py-4 text-sm"
-                  key={production.id}
-                >
-                  <div>
-                    <p className="font-semibold">{production.cocktail_name}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {new Date(production.created_at).toLocaleString("en-US", {
-                        timeZone: location.timezone,
-                      })}
-                    </p>
-                  </div>
-                  <span className="rounded-full bg-surface-subtle px-3 py-1 text-xs font-semibold">
-                    × {production.quantity}
-                  </span>
+          <section className="mt-8 overflow-hidden rounded-2xl border border-border bg-surface">
+            <details className="group">
+              <summary className="flex cursor-pointer list-none items-center gap-3 px-6 py-4 [&::-webkit-details-marker]:hidden">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-subtle text-secondary">
+                  <History size={19} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-semibold">Recent production</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    The latest drinks recorded at {location.name}.
+                  </p>
                 </div>
-              ))}
-            </div>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                  size={20}
+                />
+              </summary>
+              <div className="border-t border-border-subtle">
+                <div className="divide-y divide-border-subtle">
+                  {(historyResult.data ?? []).map((production) => (
+                    <div
+                      className="flex items-center justify-between px-6 py-4 text-sm"
+                      key={production.id}
+                    >
+                      <div>
+                        <p className="font-semibold">
+                          {production.cocktail_name}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {new Date(production.created_at).toLocaleString(
+                            "en-US",
+                            {
+                              timeZone: location.timezone,
+                            },
+                          )}
+                        </p>
+                      </div>
+                      <span className="rounded-full bg-surface-subtle px-3 py-1 text-xs font-semibold">
+                        × {production.quantity}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </details>
           </section>
         ) : null}
       </div>
