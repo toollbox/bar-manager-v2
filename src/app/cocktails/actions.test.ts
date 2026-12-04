@@ -19,6 +19,7 @@ import {
   archiveCocktail,
   createCocktailWithRecipe,
   deleteRecipeLine,
+  restoreCocktail,
   updateCocktail,
 } from "./actions";
 
@@ -187,6 +188,7 @@ describe("createCocktailWithRecipe", () => {
   });
 
   it("maps database refusals to friendly messages", async () => {
+    from.mockReturnValue(fakeQuery({ data: null, error: null }).query);
     rpc.mockResolvedValueOnce({ data: null, error: { code: "23505", message: "dup" } });
     expect((await createCocktailWithRecipe({}, recipeForm({ 0: ginRow }))).message).toBe(
       "A cocktail with this name already exists.",
@@ -199,6 +201,17 @@ describe("createCocktailWithRecipe", () => {
     expect((await createCocktailWithRecipe({}, recipeForm({ 0: ginRow }))).message).toBe(
       "Could not create the cocktail. Nothing was saved.",
     );
+  });
+
+  it("says so when an archived recipe already has the name", async () => {
+    const lookup = fakeQuery({ data: { id: OTHER_UUID }, error: null });
+    from.mockReturnValue(lookup.query);
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "23505", message: "dup" } });
+    const result = await createCocktailWithRecipe({}, recipeForm({ 0: ginRow }));
+    expect(result.message).toMatch(/archived recipe already has this name/i);
+    expect(lookup.calls).toContainEqual(["eq", ["is_active", false]]);
+    expect(lookup.calls).toContainEqual(["eq", ["name", "Negroni"]]);
+    expect(lookup.calls).toContainEqual(["eq", ["organization_id", OTHER_UUID]]);
   });
 
   it("propagates the permission error for non-managers", async () => {
@@ -254,6 +267,18 @@ describe("updateCocktail", () => {
   });
 });
 
+describe("updateCocktail with an archived name", () => {
+  it("points to Archived recipes when one holds the name", async () => {
+    from
+      .mockReturnValueOnce(
+        fakeQuery({ data: null, error: { code: "23505", message: "dup" } }).query,
+      )
+      .mockReturnValueOnce(fakeQuery({ data: { id: OTHER_UUID }, error: null }).query);
+    const result = await updateCocktail(UUID, {}, formData(details));
+    expect(result.message).toMatch(/archived recipe already has this name/i);
+  });
+});
+
 describe("deleteRecipeLine", () => {
   it("rejects a non-uuid id without querying", async () => {
     const result = await deleteRecipeLine({}, formData({ id: "nope" }));
@@ -282,5 +307,39 @@ describe("archiveCocktail", () => {
     from.mockReturnValue(q.query);
     await archiveCocktail(formData({ id: UUID }));
     expect(q.args("update")).toEqual([{ is_active: false }]);
+  });
+});
+
+describe("restoreCocktail", () => {
+  it("ignores a non-uuid id instead of throwing", async () => {
+    await expect(restoreCocktail(formData({ id: "nope" }))).resolves.toBeUndefined();
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it("requires the manager roles", async () => {
+    from.mockReturnValue(fakeQuery({ data: { id: UUID }, error: null }).query);
+    await restoreCocktail(formData({ id: UUID }));
+    expect(requireRole).toHaveBeenCalledWith(["owner", "manager"], "manage recipes");
+  });
+
+  it("propagates the permission error for bartenders", async () => {
+    requireRole.mockRejectedValue(new Error("no permission"));
+    await expect(restoreCocktail(formData({ id: UUID }))).rejects.toThrow("no permission");
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it("restores by setting is_active to true, within the organization", async () => {
+    const q = fakeQuery({ data: { id: UUID }, error: null });
+    from.mockReturnValue(q.query);
+    await restoreCocktail(formData({ id: UUID }));
+    expect(q.args("update")).toEqual([{ is_active: true }]);
+    expect(q.calls).toContainEqual(["eq", ["organization_id", OTHER_UUID]]);
+  });
+
+  it("throws when the database refuses", async () => {
+    from.mockReturnValue(fakeQuery({ data: null, error: { code: "XX000", message: "x" } }).query);
+    await expect(restoreCocktail(formData({ id: UUID }))).rejects.toThrow(
+      "Could not restore cocktail.",
+    );
   });
 });

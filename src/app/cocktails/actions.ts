@@ -22,6 +22,27 @@ export type CocktailFormState = {
   cocktailId?: string;
 };
 
+type RecipeSupabase = Awaited<ReturnType<typeof requireRecipeManager>>["supabase"];
+
+/** True when an archived recipe is the one holding this name. */
+async function archivedRecipeHasName(
+  supabase: RecipeSupabase,
+  organizationId: string,
+  name: string,
+) {
+  const { data } = await supabase
+    .from("cocktails")
+    .select("id")
+    .eq("organization_id", organizationId)
+    .eq("name", name)
+    .eq("is_active", false)
+    .maybeSingle();
+  return Boolean(data);
+}
+
+const ARCHIVED_NAME_MESSAGE =
+  "An archived recipe already has this name. Restore it from Archived recipes below, or choose another name.";
+
 async function requireRecipeManager() {
   return requireRole(MANAGER_ROLES, "manage recipes");
 }
@@ -120,16 +141,26 @@ export async function createCocktailWithRecipe(
       recipe_lines: recipeLines,
     },
   );
-  if (error)
+  if (error) {
+    const nameTaken =
+      error.code === "23505"
+        ? (await archivedRecipeHasName(
+            supabase,
+            membership.organization_id,
+            details.data.name,
+          ))
+          ? ARCHIVED_NAME_MESSAGE
+          : "A cocktail with this name already exists."
+        : null;
     return {
       status: "error",
       message:
-        error.code === "23505"
-          ? "A cocktail with this name already exists."
-          : error.code === "23503"
+        nameTaken ??
+        (error.code === "23503"
             ? "A chosen product does not match its ingredient."
-            : "Could not create the cocktail. Nothing was saved.",
+            : "Could not create the cocktail. Nothing was saved."),
     };
+  }
   revalidateWorkspace();
   return {
     status: "success",
@@ -163,14 +194,23 @@ export async function updateCocktail(
     .eq("organization_id", membership.organization_id)
     .select("id")
     .maybeSingle();
-  if (error)
+  if (error) {
+    const archived =
+      error.code === "23505" &&
+      (await archivedRecipeHasName(
+        supabase,
+        membership.organization_id,
+        result.data.name,
+      ));
     return {
       status: "error",
-      message:
-        error.code === "23505"
+      message: archived
+        ? ARCHIVED_NAME_MESSAGE
+        : error.code === "23505"
           ? "That cocktail name is already in use."
           : "Could not update the cocktail.",
     };
+  }
   // An unknown or other-organization id matches no rows and is not a DB error.
   if (!data) return { status: "error", message: "Cocktail not found." };
   revalidateWorkspace();
@@ -295,5 +335,21 @@ export async function archiveCocktail(formData: FormData) {
     .select("id")
     .single();
   if (error) throw new Error("Could not archive cocktail.");
+  revalidateWorkspace();
+}
+
+export async function restoreCocktail(formData: FormData) {
+  const id = z.uuid().safeParse(formData.get("id"));
+  if (!id.success) return;
+  const { supabase, membership } = await requireRecipeManager();
+  const { error } = await supabase
+    .from("cocktails")
+    .update({ is_active: true })
+    .eq("id", id.data)
+    .eq("organization_id", membership.organization_id)
+    .eq("is_active", false)
+    .select("id")
+    .maybeSingle();
+  if (error) throw new Error("Could not restore cocktail.");
   revalidateWorkspace();
 }
