@@ -92,7 +92,7 @@ test("all themes save per user, render across pages, and survive another browser
         theme.background,
       );
       await expect(
-        page.getByRole("combobox", { name: "Current location", exact: true }),
+        page.getByRole("button", { name: "Sign out", exact: true }),
       ).toHaveCSS("background-color", theme.surface);
       await page.goto("/service");
       await expect(page.locator("html")).toHaveAttribute(

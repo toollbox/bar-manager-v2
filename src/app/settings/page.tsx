@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/page-header";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { requireWorkspace } from "@/data/workspace";
 import { getCurrentTheme } from "@/data/theme";
@@ -60,6 +61,7 @@ export default async function SettingsPage() {
   return (
     <main className="min-h-screen bg-background">
       <WorkspaceNav />
+      <PageHeader title="Settings" role={membership.role} />
       <div className="mx-auto max-w-5xl space-y-6 px-6 py-8">
         <h1 className="text-3xl font-semibold">Workspace settings</h1>
         <section className="rounded-2xl border border-border bg-surface p-6">

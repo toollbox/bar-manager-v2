@@ -1,4 +1,4 @@
-import { ArrowLeft, Martini, PackageSearch } from "lucide-react";
+import { Martini, PackageSearch } from "lucide-react";
 import Link from "next/link";
 
 import { CatalogImage } from "@/app/inventory/catalog-image";
@@ -8,6 +8,7 @@ import { fetchAll } from "@/data/paginate";
 import { findGlass } from "@/domain/glassware";
 import { getVolumeUnit } from "@/data/volume-unit";
 import { requireWorkspace } from "@/data/workspace";
+import { PageHeader } from "@/components/page-header";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { calculateCocktailAvailability } from "@/domain/availability";
 import { GlassIcon } from "@/components/glass-icon";
@@ -77,7 +78,9 @@ export default async function ServicePage() {
     fetchAll((from, to) =>
       supabase
         .from("location_products")
-        .select("inventory_product_id, is_available, reorder_point, target_stock")
+        .select(
+          "inventory_product_id, is_available, reorder_point, target_stock",
+        )
         .eq("location_id", location.id)
         .order("inventory_product_id")
         .range(from, to),
@@ -129,7 +132,10 @@ export default async function ServicePage() {
         {
           percent:
             target > 0
-              ? Math.max(0, Math.min(100, Math.round((quantity / target) * 100)))
+              ? Math.max(
+                  0,
+                  Math.min(100, Math.round((quantity / target) * 100)),
+                )
               : null,
           low: reorder > 0 && quantity <= reorder,
         },
@@ -183,25 +189,15 @@ export default async function ServicePage() {
   return (
     <main className="min-h-screen bg-background text-foreground">
       <WorkspaceNav />
-      <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-3">
-            <Link
-              className="grid size-10 place-items-center rounded-xl border border-border hover:bg-surface-muted"
-              href="/dashboard"
-            >
-              <ArrowLeft size={18} />
-            </Link>
-            <div>
-              <p className="font-semibold">Service</p>
-              <p className="text-xs text-muted-foreground">{location.name}</p>
-            </div>
-          </div>
-          <span className="rounded-full bg-success-soft px-3 py-1.5 text-xs font-semibold text-success">
+      <PageHeader
+        title="Service"
+        role={membership.role}
+        badge={
+          <span className="inline-flex h-9 items-center rounded-full bg-success-soft px-3.5 text-sm font-medium text-success">
             {availableCount} of {cocktails.length} available
           </span>
-        </div>
-      </header>
+        }
+      />
       <div className="mx-auto max-w-7xl px-6 py-5">
         <p className="text-sm font-medium text-accent-strong">Live menu</p>
         <h1 className="mt-0.5 text-2xl font-semibold tracking-[-0.03em]">
@@ -348,13 +344,21 @@ export default async function ServicePage() {
                           <div className="py-4" key={line.lineId}>
                             <div className="flex items-center justify-between gap-3">
                               <p className="text-sm font-semibold">
-                                {renderQuantity(line.required, line.unit, volumeUnit)}{" "}
+                                {renderQuantity(
+                                  line.required,
+                                  line.unit,
+                                  volumeUnit,
+                                )}{" "}
                                 {line.ingredientName}
                               </p>
                               <span
                                 className={`text-xs font-semibold ${line.canMake ? "text-success" : "text-danger"}`}
                               >
-                                {renderQuantity(line.available, line.unit, volumeUnit)}{" "}
+                                {renderQuantity(
+                                  line.available,
+                                  line.unit,
+                                  volumeUnit,
+                                )}{" "}
                                 across eligible products
                               </span>
                             </div>
@@ -368,7 +372,8 @@ export default async function ServicePage() {
                                     {product.label} ·{" "}
                                     {renderQuantity(
                                       product.quantity,
-                                      line.unit, volumeUnit
+                                      line.unit,
+                                      volumeUnit,
                                     )}
                                     {index === 0 &&
                                     line.preferredProductId === product.id

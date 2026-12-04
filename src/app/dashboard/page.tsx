@@ -5,6 +5,7 @@ import { StarterBarCard } from "@/app/dashboard/starter-bar-card";
 import { fetchAll } from "@/data/paginate";
 import { getVolumeUnit } from "@/data/volume-unit";
 import { requireWorkspace } from "@/data/workspace";
+import { PageHeader } from "@/components/page-header";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { isStarterBarEnabled } from "@/lib/env";
 import { renderStock } from "@/components/quantity";
@@ -128,11 +129,14 @@ export default async function DashboardPage() {
   return (
     <main className="min-h-screen bg-background text-foreground">
       <WorkspaceNav />
+      <PageHeader title="Dashboard" role={membership.role} back={false} />
       <div className="mx-auto max-w-7xl px-6 py-8">
         <section>
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
-              <p className="text-sm font-medium text-accent-strong">Operations</p>
+              <p className="text-sm font-medium text-accent-strong">
+                Operations
+              </p>
               <h1 className="mt-1 text-3xl font-semibold tracking-[-0.035em]">
                 Today at {location.name}
               </h1>
@@ -198,7 +202,8 @@ export default async function DashboardPage() {
                           ? (ingredientMap.get(product.ingredient_id)
                               ?.base_unit ?? "each")
                           : "each",
-                        product?.stock_unit, volumeUnit
+                        product?.stock_unit,
+                        volumeUnit,
                       )}{" "}
                       remaining
                     </span>

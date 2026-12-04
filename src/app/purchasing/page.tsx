@@ -1,15 +1,10 @@
-import {
-  ArrowLeft,
-  CircleCheck,
-  PackageOpen,
-  ShoppingCart,
-} from "lucide-react";
-import Link from "next/link";
+import { CircleCheck, PackageOpen, ShoppingCart } from "lucide-react";
 
 import { ReceiveForm } from "@/app/purchasing/receive-form";
 import { fetchAll } from "@/data/paginate";
 import { getVolumeUnit } from "@/data/volume-unit";
 import { requireWorkspace } from "@/data/workspace";
+import { PageHeader } from "@/components/page-header";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { calculateReorder } from "@/domain/purchasing";
 import { renderStock } from "@/components/quantity";
@@ -100,25 +95,15 @@ export default async function PurchasingPage() {
   return (
     <main className="min-h-screen bg-background text-foreground">
       <WorkspaceNav />
-      <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-3">
-            <Link
-              className="grid size-10 place-items-center rounded-xl border border-border hover:bg-surface-muted"
-              href="/dashboard"
-            >
-              <ArrowLeft size={18} />
-            </Link>
-            <div>
-              <p className="font-semibold">Purchasing</p>
-              <p className="text-xs text-muted-foreground">{location.name}</p>
-            </div>
-          </div>
-          <span className="rounded-full bg-warning-soft px-3 py-1.5 text-xs font-semibold text-warning">
+      <PageHeader
+        title="Purchasing"
+        role={membership.role}
+        badge={
+          <span className="inline-flex h-9 items-center rounded-full bg-warning-soft px-3.5 text-sm font-medium text-warning">
             {lowRows.length} to reorder
           </span>
-        </div>
-      </header>
+        }
+      />
       <div className="mx-auto max-w-7xl px-6 py-8">
         <p className="text-sm font-medium text-accent-strong">Stock planning</p>
         <h1 className="mt-1 text-3xl font-semibold tracking-[-0.035em]">
@@ -171,7 +156,8 @@ export default async function PurchasingPage() {
                       {renderStock(
                         row.quantity,
                         row.ingredient?.base_unit ?? "each",
-                        row.stock_unit, volumeUnit
+                        row.stock_unit,
+                        volumeUnit,
                       )}
                     </p>
                   </div>
@@ -183,7 +169,8 @@ export default async function PurchasingPage() {
                         : renderStock(
                             row.suggestedQuantity,
                             row.ingredient?.base_unit ?? "each",
-                            row.stock_unit, volumeUnit
+                            row.stock_unit,
+                            volumeUnit,
                           )}
                     </p>
                     {row.suggestedPackages !== null ? (
@@ -191,7 +178,8 @@ export default async function PurchasingPage() {
                         {renderStock(
                           row.suggestedPackages * Number(row.bottle_size),
                           row.ingredient?.base_unit ?? "each",
-                          row.stock_unit, volumeUnit
+                          row.stock_unit,
+                          volumeUnit,
                         )}
                       </p>
                     ) : null}

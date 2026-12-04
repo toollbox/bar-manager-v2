@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { z } from "zod";
+import { PageHeader } from "@/components/page-header";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { getVolumeUnit } from "@/data/volume-unit";
 import { requireWorkspace } from "@/data/workspace";
@@ -29,7 +30,7 @@ export default async function ReportsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { supabase, location } = await requireWorkspace();
+  const { supabase, membership, location } = await requireWorkspace();
   const volumeUnit = await getVolumeUnit();
   const params = await searchParams;
   const today = new Intl.DateTimeFormat("en-CA", {
@@ -72,6 +73,7 @@ export default async function ReportsPage({
   return (
     <main className="min-h-screen bg-background">
       <WorkspaceNav />
+      <PageHeader title="Reports" role={membership.role} />
       <div className="mx-auto max-w-6xl space-y-6 px-6 py-8">
         <div>
           <h1 className="text-3xl font-semibold">Production reports</h1>
@@ -117,7 +119,9 @@ export default async function ReportsPage({
                 <p className="mt-2 text-3xl font-semibold">{report.drinks}</p>
               </article>
               <article className="rounded-2xl bg-surface p-6">
-                <p className="text-sm text-muted-foreground">Production events</p>
+                <p className="text-sm text-muted-foreground">
+                  Production events
+                </p>
                 <p className="mt-2 text-3xl font-semibold">{report.events}</p>
               </article>
             </div>
@@ -139,7 +143,9 @@ export default async function ReportsPage({
                     key={`${p.label}-${p.unit}`}
                   >
                     <span>{p.label}</span>
-                    <span>{renderQuantity(p.quantity, p.unit, volumeUnit)}</span>
+                    <span>
+                      {renderQuantity(p.quantity, p.unit, volumeUnit)}
+                    </span>
                   </p>
                 ))}
               </section>

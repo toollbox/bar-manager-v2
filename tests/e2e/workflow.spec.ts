@@ -162,7 +162,8 @@ test("owner can load stock, edit targets, pour, preserve history, and switch loc
     await page
       .getByLabel("Current location", { exact: true })
       .selectOption(f.location);
-    await page.getByRole("button", { name: "Switch", exact: true }).click();
+    // Choosing a location switches right away; there is no separate button.
+    await expect(page.getByRole("button", { name: "Switch", exact: true })).toHaveCount(0);
     await expect(page.getByText("6 of 6 available")).toBeVisible();
   } finally {
     await f.cleanup();

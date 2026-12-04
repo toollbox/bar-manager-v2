@@ -1,12 +1,4 @@
-import {
-  ArrowLeft,
-  Boxes,
-  CircleAlert,
-  History,
-  PackageCheck,
-  Tags,
-} from "lucide-react";
-import Link from "next/link";
+import { Boxes, CircleAlert, History, PackageCheck, Tags } from "lucide-react";
 
 import {
   ActiveForm,
@@ -22,6 +14,7 @@ import {
 import { fetchAll } from "@/data/paginate";
 import { getVolumeUnit } from "@/data/volume-unit";
 import { requireWorkspace } from "@/data/workspace";
+import { PageHeader } from "@/components/page-header";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { renderStock } from "@/components/quantity";
 import { unitLabel } from "@/domain/units";
@@ -150,25 +143,7 @@ export default async function InventoryPage() {
   return (
     <main className="min-h-screen bg-background text-foreground">
       <WorkspaceNav />
-      <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-3">
-            <Link
-              className="grid size-10 place-items-center rounded-xl border border-border hover:bg-surface-muted"
-              href="/dashboard"
-            >
-              <ArrowLeft size={18} />
-            </Link>
-            <div>
-              <p className="font-semibold">Inventory</p>
-              <p className="text-xs text-muted-foreground">{location.name}</p>
-            </div>
-          </div>
-          <span className="rounded-full bg-surface px-3 py-1.5 text-xs font-semibold text-muted-foreground ring-1 ring-border">
-            {membership.role}
-          </span>
-        </div>
-      </header>
+      <PageHeader title="Inventory" role={membership.role} />
 
       <div className="mx-auto max-w-7xl px-6 py-8">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -402,7 +377,8 @@ export default async function InventoryPage() {
                                   ? renderStock(
                                       row.bottle_size,
                                       row.ingredient?.base_unit ?? "each",
-                                      row.stock_unit, volumeUnit
+                                      row.stock_unit,
+                                      volumeUnit,
                                     )
                                   : "Size not set"}
                               </p>
@@ -430,14 +406,16 @@ export default async function InventoryPage() {
                           {renderStock(
                             row.quantity,
                             row.ingredient?.base_unit ?? "each",
-                            row.stock_unit, volumeUnit
+                            row.stock_unit,
+                            volumeUnit,
                           )}
                         </td>
                         <td className="whitespace-nowrap px-4 py-4 text-muted-foreground">
                           {renderStock(
                             row.reorderPoint,
                             row.ingredient?.base_unit ?? "each",
-                            row.stock_unit, volumeUnit
+                            row.stock_unit,
+                            volumeUnit,
                           )}
                         </td>
                         <td className="px-4 py-4">
@@ -503,7 +481,8 @@ export default async function InventoryPage() {
                       {renderStock(
                         movement.quantity_delta,
                         ingredient?.base_unit ?? "each",
-                        product?.stock_unit, volumeUnit
+                        product?.stock_unit,
+                        volumeUnit,
                       )}
                     </p>
                     <time
