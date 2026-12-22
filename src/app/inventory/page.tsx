@@ -33,6 +33,7 @@ import {
   getDefaultCatalogImage,
   getInventoryPhoto,
 } from "@/lib/catalog-images";
+import { getIngredientIcon } from "@/lib/ingredient-icons";
 
 export default async function InventoryPage() {
   const { supabase, membership, location, canManage } =
@@ -274,6 +275,7 @@ export default async function InventoryPage() {
                     </thead>
                     <tbody className="divide-y divide-border-subtle">
                       {ingredients.map((ingredient) => {
+                        const icon = getIngredientIcon(ingredient.name);
                         const photo = getInventoryPhoto({
                           name: ingredient.name,
                         });
@@ -292,11 +294,14 @@ export default async function InventoryPage() {
                                   currentPath={ingredient.image_path}
                                   entityId={ingredient.id}
                                   entityType="ingredients"
-                                  fallbackUrl={getDefaultCatalogImage(
-                                    "inventory",
-                                    ingredient.name,
-                                  )}
-                                  fit={photo?.fit}
+                                  fallbackUrl={
+                                    icon ??
+                                    getDefaultCatalogImage(
+                                      "inventory",
+                                      ingredient.name,
+                                    )
+                                  }
+                                  fit={icon ? "contain" : photo?.fit}
                                   imageUrl={ingredient.image_url}
                                   organizationId={membership.organization_id}
                                 />
