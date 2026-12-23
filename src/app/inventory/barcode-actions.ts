@@ -6,9 +6,12 @@ import { MANAGER_ROLES, requireRole } from "@/data/auth";
 import { findProductByBarcode } from "@/data/catalog-lookup";
 import {
   cleanBarcode,
+  isShopBarcode,
   parseOpenFoodFacts,
+  parseUpcItemDb,
   rankBarcodeMatches,
   suggestIngredient,
+  type ProductGuess,
 } from "@/domain/barcode";
 import { getProductMeasurement } from "@/data/measurement";
 import { fetchAll } from "@/data/paginate";
@@ -36,11 +39,14 @@ export type BarcodeCandidate = {
   likely: boolean;
 };
 
+export type BarcodeSource = "Open Food Facts" | "UPCitemdb";
+
 export type BarcodeLookup =
   | { status: "invalid" }
   | { status: "existing"; barcode: string; product: ExistingRecord }
   | {
       status: "found";
+      source: BarcodeSource;
       barcode: string;
       brand: string;
       name: string;
@@ -55,9 +61,47 @@ export type BarcodeLookup =
       candidates: BarcodeCandidate[];
     };
 
+/** `answered` is false when the service failed or its limit is used up. */
+type ServiceAnswer = { answered: boolean; guess: ProductGuess | null };
+
+async function askService(
+  url: string,
+  parse: (data: unknown) => ProductGuess | null,
+): Promise<ServiceAnswer> {
+  try {
+    const response = await fetch(url, {
+      headers: { "User-Agent": "BarManager/1.0 (home bar inventory)" },
+      signal: AbortSignal.timeout(6000),
+      next: { revalidate: 86400 },
+    });
+    // A 404 is how they say "not in the database".
+    if (response.status === 404) return { answered: true, guess: null };
+    if (!response.ok) return { answered: false, guess: null };
+    return { answered: true, guess: parse(await response.json()) };
+  } catch {
+    return { answered: false, guess: null };
+  }
+}
+
+function askOpenFoodFacts(barcode: string) {
+  return askService(
+    `https://world.openfoodfacts.org/api/v2/product/${barcode}.json?fields=product_name,product_name_en,generic_name,brands,quantity,categories`,
+    parseOpenFoodFacts,
+  );
+}
+
+/** The free plan needs no key and allows 100 lookups a day, 6 a minute. */
+function askUpcItemDb(barcode: string) {
+  return askService(
+    `https://api.upcitemdb.com/prod/trial/lookup?upc=${barcode}`,
+    parseUpcItemDb,
+  );
+}
+
 /**
  * Looks up a scanned or typed barcode. A product already in the workspace wins;
- * otherwise Open Food Facts is asked. Only the digits are sent to them.
+ * otherwise Open Food Facts is asked, then UPCitemdb when that does not name
+ * the brand. Only the digits are sent to them.
  */
 export async function lookupBarcode(raw: string): Promise<BarcodeLookup> {
   const barcode = cleanBarcode(raw);
@@ -125,27 +169,27 @@ export async function lookupBarcode(raw: string): Promise<BarcodeLookup> {
     candidates: candidatesFor(null),
   });
 
-  let guess;
-  try {
-    const response = await fetch(
-      `https://world.openfoodfacts.org/api/v2/product/${barcode}.json?fields=product_name,product_name_en,generic_name,brands,quantity,categories`,
-      {
-        headers: { "User-Agent": "BarManager/1.0 (home bar inventory)" },
-        signal: AbortSignal.timeout(6000),
-        next: { revalidate: 86400 },
-      },
-    );
-    // A 404 is how they say "not in the database".
-    if (response.status === 404) return notFound("unknown");
-    if (!response.ok) return notFound("unavailable");
-    guess = parseOpenFoodFacts(await response.json());
-  } catch {
-    return notFound("unavailable");
+  const first = await askOpenFoodFacts(barcode);
+  let guess = first.guess;
+  let source: BarcodeSource = "Open Food Facts";
+  let answered = first.answered;
+  // Without a brand, the answer is too vague to name a bottle.
+  if (!guess?.brand && !isShopBarcode(barcode)) {
+    const second = await askUpcItemDb(barcode);
+    answered = answered && second.answered;
+    if (second.guess && (second.guess.brand || !guess)) {
+      guess = {
+        ...second.guess,
+        size: second.guess.size ?? guess?.size ?? null,
+      };
+      source = "UPCitemdb";
+    }
   }
-  if (!guess) return notFound("unknown");
+  if (!guess) return notFound(answered ? "unknown" : "unavailable");
 
   return {
     status: "found",
+    source,
     barcode,
     brand: guess.brand,
     name: guess.name,

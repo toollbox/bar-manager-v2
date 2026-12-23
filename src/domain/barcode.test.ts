@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   cleanBarcode,
   hasValidCheckDigit,
+  isShopBarcode,
   parseOpenFoodFacts,
   parseSize,
+  parseUpcItemDb,
   rankBarcodeMatches,
   suggestIngredient,
 } from "./barcode";
@@ -79,6 +81,72 @@ describe("parseOpenFoodFacts", () => {
     expect(
       parseOpenFoodFacts({ status: 1, product: { product_name: "Cola" } }),
     ).toMatchObject({ brand: "", name: "Cola", size: null });
+  });
+});
+
+describe("isShopBarcode", () => {
+  it("spots codes shops print themselves", () => {
+    expect(isShopBarcode("2000000000015")).toBe(true);
+    expect(isShopBarcode("212345678901")).toBe(true);
+    expect(isShopBarcode("089540333472")).toBe(false);
+    expect(isShopBarcode("0089540333472")).toBe(false);
+  });
+});
+
+describe("parseUpcItemDb", () => {
+  const answer = (item: object) => ({ code: "OK", items: [item] });
+
+  it("splits a shop title into brand, name and size", () => {
+    expect(
+      parseUpcItemDb(
+        answer({
+          brand: "Maker's Mark",
+          title: "Maker's Mark Bourbon Whisky, 750mL",
+          size: "25.40 fl oz",
+        }),
+      ),
+    ).toMatchObject({
+      brand: "Maker's Mark",
+      name: "Bourbon Whisky",
+      size: { amount: 750, baseUnit: "ml" },
+    });
+  });
+  it("uses the title's spelling of a brand in capitals", () => {
+    expect(
+      parseUpcItemDb(
+        answer({
+          brand: "BUFFALO TRACE",
+          title:
+            "Buffalo Trace Kentucky Straight Bourbon Whiskey 750ML 90 Proof",
+        }),
+      ),
+    ).toMatchObject({
+      brand: "Buffalo Trace",
+      name: "Kentucky Straight Bourbon Whiskey 90 Proof",
+    });
+  });
+  it("prefers a shop title when the main one misspells the brand", () => {
+    const guess = parseUpcItemDb(
+      answer({
+        brand: "Beefeater",
+        title: "Beefater Gin England London Dry 1.75 Bottle",
+        description: "1 part Beefeater dry, 2-3 parts tonic",
+        category: "Beverages > Liquor & Spirits > Gin",
+        offers: [{ title: "Beefeater Gin - 1.75 L" }, { title: null }],
+      }),
+    );
+    expect(guess).toMatchObject({
+      brand: "Beefeater",
+      name: "Gin",
+      size: { amount: 1750, baseUnit: "ml" },
+    });
+    expect(guess?.hints).toContain("gin");
+    expect(guess?.hints).not.toContain("tonic");
+  });
+  it("returns null when nothing usable came back", () => {
+    expect(parseUpcItemDb({ code: "OK", items: [] })).toBeNull();
+    expect(parseUpcItemDb(null)).toBeNull();
+    expect(parseUpcItemDb(answer({}))).toBeNull();
   });
 });
 

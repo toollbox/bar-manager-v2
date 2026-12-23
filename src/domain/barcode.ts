@@ -21,6 +21,14 @@ export function hasValidCheckDigit(barcode: string) {
   return (10 - (sum % 10)) % 10 === check;
 }
 
+/**
+ * Codes starting with 2 are printed by shops for their own use, so no public
+ * product database can know them.
+ */
+export function isShopBarcode(barcode: string) {
+  return /^2\d{11,12}$|^02\d{11}$/.test(barcode);
+}
+
 export type ParsedSize = { amount: number; baseUnit: BaseUnit };
 
 const SIZE_UNITS: Record<string, { baseUnit: BaseUnit; factor: number }> = {
@@ -91,6 +99,54 @@ export function parseOpenFoodFacts(data: unknown): ProductGuess | null {
     ]
       .join(" ")
       .toLowerCase(),
+  };
+}
+
+const TITLE_SIZE = /\b\d+(?:[.,]\d+)?\s*(?:ml|cl|l|litre|liter|fl\.?\s?oz)\b/i;
+
+/**
+ * Reads a UPCitemdb answer. Its titles are shop listings, such as "Maker's
+ * Mark Bourbon Whisky, 750mL", so the size is usually inside the title. When
+ * the main title misspells the brand, a shop title that has it right is used.
+ */
+export function parseUpcItemDb(data: unknown): ProductGuess | null {
+  const items = (data as { items?: unknown } | null)?.items;
+  const item = Array.isArray(items)
+    ? (items[0] as Record<string, unknown> | undefined)
+    : undefined;
+  if (!item) return null;
+  const text = (value: unknown) =>
+    typeof value === "string" ? value.trim() : "";
+  const listedBrand = text(item.brand);
+  const offers = Array.isArray(item.offers) ? item.offers : [];
+  const titles = [
+    text(item.title),
+    ...offers.map((offer) =>
+      text((offer as { title?: unknown } | null)?.title),
+    ),
+  ].filter(Boolean);
+  const startsWithBrand = (title: string) =>
+    title.toLowerCase().startsWith(listedBrand.toLowerCase());
+  const title = titles.find(startsWithBrand) ?? titles[0] ?? "";
+  if (!title && !listedBrand) return null;
+
+  // Brands are often in capitals; the title has the normal spelling.
+  const branded = listedBrand !== "" && startsWithBrand(title);
+  const brand = branded ? title.slice(0, listedBrand.length) : listedBrand;
+  const name = (branded ? title.slice(listedBrand.length) : title)
+    .replace(TITLE_SIZE, " ")
+    .replace(/\bbottle\s*$/i, "")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s,:-]+|[\s,:-]+$/g, "");
+  const sizeText = [title, ...titles]
+    .map((value) => value.match(TITLE_SIZE)?.[0])
+    .find(Boolean);
+  return {
+    brand,
+    name,
+    size: parseSize(sizeText) ?? parseSize(text(item.size)),
+    // The description is left out: it often names mixers, such as tonic.
+    hints: `${titles[0] ?? ""} ${text(item.category)}`.toLowerCase(),
   };
 }
 

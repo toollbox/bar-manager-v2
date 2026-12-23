@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeQuery, OTHER_UUID, UUID } from "@/test/supabase-fake";
 
@@ -14,7 +14,7 @@ vi.mock("@/data/auth", () => ({
 }));
 
 import { getProductMeasurement } from "@/data/measurement";
-import { linkBarcode } from "./barcode-actions";
+import { linkBarcode, lookupBarcode } from "./barcode-actions";
 
 const barcode = "5000299225004";
 
@@ -98,5 +98,97 @@ describe("linkBarcode", () => {
     ])
       expect((await linkBarcode(input)).status).toBe("error");
     expect(from).not.toHaveBeenCalled();
+  });
+});
+
+describe("lookupBarcode", () => {
+  const fetchMock = vi.fn();
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status });
+  const gin = {
+    items: [
+      {
+        brand: "Beefeater",
+        title: "Beefeater London Dry Gin 1.75 L",
+        category: "Spirits > Gin",
+      },
+    ],
+  };
+  const askedHosts = () =>
+    fetchMock.mock.calls.map(([url]) => new URL(String(url)).host);
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+    from.mockImplementation((table: string) =>
+      table === "ingredients"
+        ? fakeQuery({
+            data: [{ id: UUID, name: "Gin", base_unit: "ml" }],
+            error: null,
+          }).query
+        : fakeQuery({ data: null, error: null }).query,
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("does not ask the second service when the first names the brand", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({ status: 1, product: { brands: "Monin", product_name: "Agave" } }),
+    );
+    expect(await lookupBarcode(barcode)).toMatchObject({
+      status: "found",
+      source: "Open Food Facts",
+      brand: "Monin",
+    });
+    expect(askedHosts()).toEqual(["world.openfoodfacts.org"]);
+  });
+
+  it("asks UPCitemdb when the first has nothing or no brand", async () => {
+    for (const first of [
+      () => json({}, 404),
+      () => json({ status: 1, product: { product_name: "Whiskey" } }),
+      () => json({}, 500),
+    ]) {
+      fetchMock.mockResolvedValueOnce(first()).mockResolvedValueOnce(json(gin));
+      expect(await lookupBarcode(barcode)).toMatchObject({
+        status: "found",
+        source: "UPCitemdb",
+        brand: "Beefeater",
+        name: "London Dry Gin",
+        size: { amount: 1750, baseUnit: "ml" },
+        ingredientId: UUID,
+      });
+    }
+  });
+
+  it("keeps a vague first answer when the second has nothing", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        json({ status: 1, product: { product_name: "Whiskey" } }),
+      )
+      .mockResolvedValueOnce(json({ items: [] }));
+    expect(await lookupBarcode(barcode)).toMatchObject({
+      status: "found",
+      source: "Open Food Facts",
+      name: "Whiskey",
+    });
+  });
+
+  it("tells not found apart from a service that did not answer", async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({}, 404))
+      .mockResolvedValueOnce(json({ items: [] }));
+    expect((await lookupBarcode(barcode)).status).toBe("unknown");
+    // The daily limit is used up.
+    fetchMock
+      .mockResolvedValueOnce(json({}, 404))
+      .mockResolvedValueOnce(json({ code: "EXCEED_LIMIT" }, 429));
+    expect((await lookupBarcode(barcode)).status).toBe("unavailable");
+  });
+
+  it("never sends a shop's own code to UPCitemdb", async () => {
+    fetchMock.mockResolvedValueOnce(json({}, 404));
+    expect((await lookupBarcode("2000000000015")).status).toBe("unknown");
+    expect(askedHosts()).toEqual(["world.openfoodfacts.org"]);
   });
 });

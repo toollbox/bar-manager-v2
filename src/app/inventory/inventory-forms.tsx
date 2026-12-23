@@ -223,15 +223,15 @@ export function ProductForm({
       setScanNotice({
         tone: "info",
         text: ingredient
-          ? "Filled in from Open Food Facts. Check the details before saving."
-          : "Filled in from Open Food Facts. Pick the ingredient and check the details before saving.",
+          ? `Filled in from ${result.source}. Check the details before saving.`
+          : `Filled in from ${result.source}. Pick the ingredient and check the details before saving.`,
       });
     } else {
       setScanNotice({
         tone: "info",
         text:
           result.status === "unknown"
-            ? "This barcode is not in Open Food Facts. Fill in the details yourself; the barcode is saved with the product."
+            ? "No product was found for this barcode. Fill in the details yourself; the barcode is saved with the product."
             : "The product lookup is unavailable right now. Fill in the details yourself; the barcode is saved with the product.",
       });
     }
