@@ -12,6 +12,7 @@ import {
   unitLabel,
 } from "@/domain/units";
 import { InventoryMeasurements } from "./inventory-measurements";
+import { BarcodeMatch } from "./barcode-match";
 import { BaseUnitSelect } from "./base-unit-select";
 import { CategorySelect } from "./category-select";
 
@@ -171,10 +172,16 @@ export function ProductForm({
   const [bottleSize, setBottleSize] = useState<number | undefined>();
   const [fillKey, setFillKey] = useState(0);
   const [scanNotice, setScanNotice] = useState<{
-    tone: "info" | "warning";
+    tone: "info" | "warning" | "success";
     text: string;
     existing?: { id: string; label: string; active: boolean };
   } | null>(null);
+  // Set while a new barcode might belong to a product already in the list.
+  const [match, setMatch] = useState<Exclude<
+    BarcodeLookup,
+    { status: "invalid" | "existing" }
+  > | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [photoName, setPhotoName] = useState("");
   const photoRef = useRef<HTMLInputElement>(null);
   const [looking, startLookup] = useTransition();
@@ -184,6 +191,7 @@ export function ProductForm({
   const unit = selected?.base_unit ?? "ml";
 
   function applyLookup(result: BarcodeLookup) {
+    setMatch(null);
     if (result.status === "invalid") {
       setScanNotice({ tone: "warning", text: "That is not a valid barcode." });
       return;
@@ -199,19 +207,23 @@ export function ProductForm({
       return;
     }
     setBarcode(result.barcode);
+    if (result.candidates.length > 0) setMatch(result);
     if (result.status === "found") {
       setBrand(result.brand);
       setName(result.name);
-      const match = ingredients.find((item) => item.id === result.ingredientId);
-      if (match) setIngredientId(match.id);
+      const ingredient = ingredients.find(
+        (item) => item.id === result.ingredientId,
+      );
+      if (ingredient) setIngredientId(ingredient.id);
       // A size in ml or g only fits an ingredient counted the same way.
       const fits =
-        result.size && (!match || match.base_unit === result.size.baseUnit);
+        result.size &&
+        (!ingredient || ingredient.base_unit === result.size.baseUnit);
       setBottleSize(fits ? result.size?.amount : undefined);
       setFillKey((key) => key + 1);
       setScanNotice({
         tone: "info",
-        text: match
+        text: ingredient
           ? "Filled in from Open Food Facts. Check the details before saving."
           : "Filled in from Open Food Facts. Pick the ingredient and check the details before saving.",
       });
@@ -237,8 +249,10 @@ export function ProductForm({
         setBarcode("");
         setBottleSize(undefined);
         setScanNotice(null);
+        setMatch(null);
         setPhotoName("");
       }}
+      ref={formRef}
     >
       <input name="locationId" type="hidden" value={locationId} />
       <input name="barcode" type="hidden" value={barcode} />
@@ -256,7 +270,10 @@ export function ProductForm({
             <button
               aria-label="Remove barcode"
               className="grid size-6 place-items-center rounded-full text-muted-foreground hover:bg-border"
-              onClick={() => setBarcode("")}
+              onClick={() => {
+                setBarcode("");
+                setMatch(null);
+              }}
               type="button"
             >
               <X size={14} />
@@ -270,7 +287,7 @@ export function ProductForm({
       </div>
       {scanNotice ? (
         <p
-          className={`rounded-xl px-3.5 py-2.5 text-sm ${scanNotice.tone === "warning" ? "bg-warning-soft text-warning" : "bg-surface-muted text-secondary"}`}
+          className={`rounded-xl px-3.5 py-2.5 text-sm ${scanNotice.tone === "warning" ? "bg-warning-soft text-warning" : scanNotice.tone === "success" ? "bg-success-soft text-success" : "bg-surface-muted text-secondary"}`}
         >
           {scanNotice.text}
           {scanNotice.existing ? (
@@ -291,6 +308,26 @@ export function ProductForm({
             </>
           ) : null}
         </p>
+      ) : null}
+      {match ? (
+        <BarcodeMatch
+          barcode={match.barcode}
+          candidates={match.candidates}
+          key={match.barcode}
+          onDismiss={() => setMatch(null)}
+          onLinked={(result) => {
+            // Clears the details filled in for a new product.
+            formRef.current?.reset();
+            setScanNotice({
+              tone: "success",
+              text: result.message ?? "Barcode saved.",
+              existing: result.productId
+                ? { id: result.productId, label: "", active: true }
+                : undefined,
+            });
+          }}
+          size={match.status === "found" ? match.size : null}
+        />
       ) : null}
       <label className="block text-sm font-medium text-secondary">
         Ingredient
@@ -440,7 +477,7 @@ export function StockMovementForm({
               setScanMessage(`Selected ${match.label}.`);
             } else {
               setScanMessage(
-                "No product has that barcode yet. Add it under Add Branded Product above.",
+                "No product has that barcode yet. Scan it under Add Branded Product above to match or add it.",
               );
             }
           }}

@@ -106,19 +106,33 @@ function ScannerSheet({
         const reader = new BrowserMultiFormatReader(hints, {
           delayBetweenScanAttempts: 120,
         });
-        const controls = await reader.decodeFromConstraints(
-          {
-            video: {
-              facingMode: { ideal: "environment" },
-              width: { ideal: 1280 },
-            },
+        if (stopped) return;
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1280 },
           },
+        });
+        const release = () =>
+          stream.getTracks().forEach((track) => track.stop());
+        // Closed while the camera was starting (React also starts effects twice
+        // in development). Let go of this camera only: the video element may
+        // already be showing the next one.
+        if (stopped) {
+          release();
+          return;
+        }
+        stop = release;
+        const controls = await reader.decodeFromStream(
+          stream,
           videoRef.current ?? undefined,
-          (result) => {
+          // The first frame can already hold a barcode, before `controls` below
+          // is set, so stop with the controls given here.
+          (result, _error, scan) => {
             const barcode = cleanBarcode(result?.getText());
             if (barcode && !stopped) {
               stopped = true;
-              controls.stop();
+              scan.stop();
               handler.current(barcode);
             }
           },

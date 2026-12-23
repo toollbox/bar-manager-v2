@@ -4,6 +4,7 @@ import {
   hasValidCheckDigit,
   parseOpenFoodFacts,
   parseSize,
+  rankBarcodeMatches,
   suggestIngredient,
 } from "./barcode";
 
@@ -78,6 +79,52 @@ describe("parseOpenFoodFacts", () => {
     expect(
       parseOpenFoodFacts({ status: 1, product: { product_name: "Cola" } }),
     ).toMatchObject({ brand: "", name: "Cola", size: null });
+  });
+});
+
+describe("rankBarcodeMatches", () => {
+  const products = [
+    { id: "monin", brand: "Monin", name: "Organic Agave Nectar" },
+    { id: "real", brand: "Reàl", name: "Blue Agave Nectar" },
+    { id: "ks-honey", brand: "Kirkland Signature", name: "Wild Honey" },
+    { id: "ks-agave", brand: "Kirkland Signature", name: "Organic Blue Agave" },
+  ];
+  const ranked = (brand: string, name: string) =>
+    rankBarcodeMatches({ brand, name }, products);
+
+  it("puts the same brand first, best name match on top", () => {
+    const result = ranked("Kirkland Signature", "Organic Blue Agave Nectar");
+    expect(result.map((item) => item.id)).toEqual([
+      "ks-agave",
+      "ks-honey",
+      "monin",
+      "real",
+    ]);
+    expect(result.map((item) => item.likely)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+  it("copes with short brands, accents and a brand inside the name", () => {
+    expect(ranked("Kirkland", "Blue Agave")[0]).toMatchObject({
+      id: "ks-agave",
+      likely: true,
+    });
+    expect(ranked("Real", "Agave")[0]).toMatchObject({
+      id: "real",
+      likely: true,
+    });
+    expect(ranked("", "Monin agave syrup")[0]).toMatchObject({
+      id: "monin",
+      likely: true,
+    });
+  });
+  it("marks nothing likely without a lookup, and keeps the order", () => {
+    const result = rankBarcodeMatches(null, products);
+    expect(result.map((item) => item.id)).toEqual(products.map((p) => p.id));
+    expect(result.some((item) => item.likely)).toBe(false);
   });
 });
 

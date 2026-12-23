@@ -14,7 +14,7 @@ export function ScanToFind({ items }: { items: Item[] }) {
     const item = items.find((candidate) => candidate.barcode === barcode);
     if (!item) {
       setMessage(
-        "No product has that barcode yet. Add it on the Inventory page.",
+        "No product has that barcode yet. Scan it under Add Branded Product on the Inventory page to match or add it.",
       );
       return;
     }

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { findExistingProduct } from "@/data/catalog-lookup";
+import { escapeLike, findExistingProduct } from "@/data/catalog-lookup";
 import { getVolumeUnit } from "@/data/volume-unit";
 import { revalidateWorkspace } from "@/lib/revalidate-workspace";
 
@@ -69,9 +69,15 @@ function productFormInput(formData: FormData) {
   );
 }
 
-/** Escapes `%`, `_` and `\\` so a name matches only itself in ilike. */
-function escapeLike(value: string) {
-  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+/** Says which product a duplicate clashed with, with a link to it. */
+function duplicateProductState(existing: ExistingRecord): InventoryFormState {
+  return {
+    status: "error",
+    message: existing.active
+      ? `${existing.label} is already in your inventory. For another size, add the size to the product name.`
+      : `${existing.label} is already in your inventory but is archived. Restore it from the Archived catalog below.`,
+    existing,
+  };
 }
 
 export async function createIngredient(
@@ -198,15 +204,7 @@ export async function createInventoryProduct(
           variant: result.data.variant,
         },
       );
-      if (existing) {
-        return {
-          status: "error",
-          message: existing.active
-            ? `${existing.label} is already in your inventory.`
-            : `${existing.label} is already in your inventory but is archived. Restore it from the Archived catalog below.`,
-          existing,
-        };
-      }
+      if (existing) return duplicateProductState(existing);
     }
     return { status: "error", message: "Could not add this branded product." };
   }
@@ -388,8 +386,9 @@ export async function updateProduct(
   if (!z.uuid().safeParse(id).success || !result.success)
     return {
       status: "error",
-      message:
-        "Check the product values. Target must be at least the reorder point.",
+      message: result.error?.issues.some((issue) => issue.path[0] === "barcode")
+        ? "A barcode has 8, 12, 13 or 14 digits. Leave it empty for none."
+        : "Check the product values. Target must be at least the reorder point.",
     };
   const { supabase, membership } = await requireInventoryManager();
   const measurement = await getProductMeasurement(
@@ -428,7 +427,24 @@ export async function updateProduct(
     product_reorder_point: quantities.reorderPoint,
     product_target_stock: quantities.targetStock,
     product_image_url: result.data.imageUrl,
+    // An empty field removes the barcode; a form without the field keeps it.
+    product_barcode: formData.has("barcode")
+      ? (result.data.barcode ?? "")
+      : undefined,
   });
+  if (error?.code === "23505") {
+    const existing = await findExistingProduct(
+      supabase,
+      membership.organization_id,
+      {
+        barcode: result.data.barcode,
+        brand: result.data.brand,
+        name: result.data.name,
+        exceptId: id,
+      },
+    );
+    if (existing) return duplicateProductState(existing);
+  }
   if (error)
     return { status: "error", message: "Could not save this product." };
   revalidateWorkspace();

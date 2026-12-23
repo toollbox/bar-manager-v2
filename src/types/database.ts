@@ -447,7 +447,7 @@ isOneToOne: false
             }[]
                            },
 "update_inventory_product":
-{ Args: { "product_bottle_size": number,"product_brand": string,"product_cost": number,"product_image_url"?: string,"product_name": string,"product_reorder_point": number,"product_stock_unit"?: string,"product_target_stock": number,"target_location_id": string,"target_organization_id": string,"target_product_id": string }; Returns: undefined
+{ Args: { "product_barcode"?: string,"product_bottle_size": number,"product_brand": string,"product_cost": number,"product_image_url"?: string,"product_name": string,"product_reorder_point": number,"product_stock_unit"?: string,"product_target_stock": number,"target_location_id": string,"target_organization_id": string,"target_product_id": string }; Returns: undefined
                            }
           }
           Enums: {

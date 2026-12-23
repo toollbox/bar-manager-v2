@@ -109,3 +109,46 @@ export function suggestIngredient<T extends { id: string; name: string }>(
   }
   return best;
 }
+
+function words(text: string) {
+  return new Set(
+    text
+      .normalize("NFKD")
+      .replace(/\p{Diacritic}/gu, "")
+      .toLowerCase()
+      .replace(/['’]/g, "")
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean),
+  );
+}
+
+function within(part: Set<string>, whole: Set<string>) {
+  return part.size > 0 && [...part].every((word) => whole.has(word));
+}
+
+/**
+ * Orders products that could be the scanned bottle. A product is likely when
+ * its brand agrees with the lookup; more shared name words rank higher. The
+ * rest keep their order.
+ */
+export function rankBarcodeMatches<T extends { brand: string; name: string }>(
+  guess: { brand: string; name: string } | null,
+  products: T[],
+): (T & { likely: boolean })[] {
+  const guessBrand = words(guess?.brand ?? "");
+  const guessName = words(guess?.name ?? "");
+  const guessAll = new Set([...guessBrand, ...guessName]);
+  return products
+    .map((product) => {
+      const brand = words(product.brand);
+      const name = [...words(product.name)];
+      const likely = within(brand, guessAll) || within(guessBrand, brand);
+      const shared = name.filter((word) => guessAll.has(word)).length;
+      return {
+        product: { ...product, likely },
+        score: likely ? 1 + shared / Math.max(name.length, 1) : 0,
+      };
+    })
+    .sort((a, b) => b.score - a.score)
+    .map(({ product }) => product);
+}

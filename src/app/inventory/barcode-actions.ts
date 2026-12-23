@@ -1,13 +1,40 @@
 "use server";
 
+import { z } from "zod";
+
 import { MANAGER_ROLES, requireRole } from "@/data/auth";
 import { findProductByBarcode } from "@/data/catalog-lookup";
 import {
   cleanBarcode,
   parseOpenFoodFacts,
+  rankBarcodeMatches,
   suggestIngredient,
 } from "@/domain/barcode";
-import type { ExistingRecord } from "@/app/inventory/actions";
+import { getProductMeasurement } from "@/data/measurement";
+import { fetchAll } from "@/data/paginate";
+import {
+  measurementUnitSchema,
+  toBaseQuantity,
+  type BaseUnit,
+  type InputUnit,
+} from "@/domain/units";
+import { revalidateWorkspace } from "@/lib/revalidate-workspace";
+import type {
+  ExistingRecord,
+  InventoryFormState,
+} from "@/app/inventory/actions";
+
+/** A product without a barcode that the scanned bottle might be. */
+export type BarcodeCandidate = {
+  id: string;
+  brand: string;
+  name: string;
+  ingredient: string;
+  baseUnit: BaseUnit;
+  bottleSize: number | null;
+  /** The brand agrees with what the lookup found. */
+  likely: boolean;
+};
 
 export type BarcodeLookup =
   | { status: "invalid" }
@@ -20,9 +47,13 @@ export type BarcodeLookup =
       /** In millilitres or grams, as the ingredient counts them. */
       size: { amount: number; baseUnit: "ml" | "g" | "each" } | null;
       ingredientId: string | null;
+      candidates: BarcodeCandidate[];
     }
-  | { status: "unknown"; barcode: string }
-  | { status: "unavailable"; barcode: string };
+  | {
+      status: "unknown" | "unavailable";
+      barcode: string;
+      candidates: BarcodeCandidate[];
+    };
 
 /**
  * Looks up a scanned or typed barcode. A product already in the workspace wins;
@@ -43,6 +74,57 @@ export async function lookupBarcode(raw: string): Promise<BarcodeLookup> {
   );
   if (existing) return { status: "existing", barcode, product: existing };
 
+  const [{ data: products }, { data: ingredients }] = await Promise.all([
+    fetchAll((from, to) =>
+      supabase
+        .from("inventory_products")
+        .select("id, brand, name, variant, bottle_size, ingredient_id")
+        .eq("organization_id", membership.organization_id)
+        .eq("is_active", true)
+        .is("barcode", null)
+        .order("brand")
+        .order("name")
+        .order("id")
+        .range(from, to),
+    ),
+    fetchAll((from, to) =>
+      supabase
+        .from("ingredients")
+        .select("id, name, base_unit")
+        .eq("organization_id", membership.organization_id)
+        .eq("is_active", true)
+        .order("id")
+        .range(from, to),
+    ),
+  ]);
+  const ingredientMap = new Map(
+    (ingredients ?? []).map((item) => [item.id, item]),
+  );
+  const candidatesFor = (guess: { brand: string; name: string } | null) =>
+    rankBarcodeMatches(
+      guess,
+      (products ?? []).flatMap((product) => {
+        const ingredient = ingredientMap.get(product.ingredient_id);
+        return ingredient
+          ? [
+              {
+                id: product.id,
+                brand: product.brand,
+                name: [product.name, product.variant].filter(Boolean).join(" "),
+                ingredient: ingredient.name,
+                baseUnit: ingredient.base_unit,
+                bottleSize: product.bottle_size,
+              },
+            ]
+          : [];
+      }),
+    );
+  const notFound = (status: "unknown" | "unavailable") => ({
+    status,
+    barcode,
+    candidates: candidatesFor(null),
+  });
+
   let guess;
   try {
     const response = await fetch(
@@ -54,19 +136,14 @@ export async function lookupBarcode(raw: string): Promise<BarcodeLookup> {
       },
     );
     // A 404 is how they say "not in the database".
-    if (response.status === 404) return { status: "unknown", barcode };
-    if (!response.ok) return { status: "unavailable", barcode };
+    if (response.status === 404) return notFound("unknown");
+    if (!response.ok) return notFound("unavailable");
     guess = parseOpenFoodFacts(await response.json());
   } catch {
-    return { status: "unavailable", barcode };
+    return notFound("unavailable");
   }
-  if (!guess) return { status: "unknown", barcode };
+  if (!guess) return notFound("unknown");
 
-  const { data: ingredients } = await supabase
-    .from("ingredients")
-    .select("id, name")
-    .eq("organization_id", membership.organization_id)
-    .eq("is_active", true);
   return {
     status: "found",
     barcode,
@@ -80,5 +157,88 @@ export async function lookupBarcode(raw: string): Promise<BarcodeLookup> {
         `${guess.name} ${guess.brand} ${guess.hints}`,
         ingredients ?? [],
       )?.id ?? null,
+    candidates: candidatesFor(guess),
+  };
+}
+
+const linkSchema = z.object({
+  productId: z.uuid(),
+  size: z
+    .object({ amount: z.number().positive(), unit: measurementUnitSchema })
+    .optional(),
+});
+
+/**
+ * Saves a scanned barcode to a product that has none yet, and its bottle size
+ * when one is given. A product that already has a barcode is left alone.
+ */
+export async function linkBarcode(input: {
+  productId: string;
+  barcode: string;
+  size?: { amount: number; unit: InputUnit };
+}): Promise<InventoryFormState> {
+  const parsed = linkSchema.safeParse(input);
+  const barcode = cleanBarcode(input.barcode);
+  if (!parsed.success || !barcode)
+    return { status: "error", message: "Check the barcode and bottle size." };
+  const { productId, size } = parsed.data;
+
+  const { supabase, membership } = await requireRole(
+    MANAGER_ROLES,
+    "manage inventory",
+  );
+  const measurement = await getProductMeasurement(
+    supabase,
+    membership.organization_id,
+    productId,
+  );
+  if (!measurement) return { status: "error", message: "Product not found." };
+  let bottleSize: number | undefined;
+  try {
+    if (size)
+      bottleSize = toBaseQuantity(size.amount, size.unit, measurement.baseUnit);
+  } catch {
+    return { status: "error", message: "Check the bottle size." };
+  }
+
+  const { data, error } = await supabase
+    .from("inventory_products")
+    .update({
+      barcode,
+      ...(bottleSize === undefined ? {} : { bottle_size: bottleSize }),
+    })
+    .eq("id", productId)
+    .eq("organization_id", membership.organization_id)
+    .is("barcode", null)
+    .select("id, brand, name")
+    .maybeSingle();
+  if (error) {
+    const existing =
+      error.code === "23505"
+        ? await findProductByBarcode(
+            supabase,
+            membership.organization_id,
+            barcode,
+          )
+        : null;
+    return existing
+      ? {
+          status: "error",
+          message: `That barcode already belongs to ${existing.label}.`,
+          existing,
+        }
+      : { status: "error", message: "Could not save the barcode." };
+  }
+  if (!data)
+    return {
+      status: "error",
+      message: "That product already has a barcode. Scan the bottle again.",
+    };
+
+  revalidateWorkspace();
+  return {
+    status: "success",
+    message: `Barcode saved to ${data.brand} ${data.name}.`,
+    productId: data.id,
   };
 }

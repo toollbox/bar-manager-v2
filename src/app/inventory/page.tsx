@@ -34,6 +34,7 @@ import {
   getInventoryPhoto,
 } from "@/lib/catalog-images";
 import { getIngredientIcon } from "@/lib/ingredient-icons";
+import { SearchableTable } from "./searchable-table";
 
 export default async function InventoryPage() {
   const { supabase, membership, location, canManage } =
@@ -258,78 +259,77 @@ export default async function InventoryPage() {
                 />
               </summary>
               <div className="border-t border-border-subtle">
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[760px] text-left text-sm">
-                    <thead className="bg-surface-muted text-xs uppercase tracking-wide text-muted-foreground">
-                      <tr>
-                        <th className="px-6 py-3 font-semibold" scope="col">
-                          Product
-                        </th>
-                        <th className="px-4 py-3 font-semibold" scope="col">
-                          Category
-                        </th>
-                        <th className="px-4 py-3 font-semibold" scope="col">
-                          Base unit
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border-subtle">
-                      {ingredients.map((ingredient) => {
-                        const icon = getIngredientIcon(ingredient.name);
-                        const photo = getInventoryPhoto({
-                          name: ingredient.name,
-                        });
-                        return (
-                          <tr
-                            className="scroll-mt-24 target:bg-accent/10"
-                            id={`ingredient-${ingredient.id}`}
-                            key={ingredient.id}
-                          >
-                            <td className="px-6 py-4">
-                              <div className="flex items-center gap-3">
-                                <CatalogImage
-                                  alt={`${ingredient.name} ingredient`}
-                                  canUpload={canManage}
-                                  compact
-                                  currentPath={ingredient.image_path}
-                                  entityId={ingredient.id}
-                                  entityType="ingredients"
-                                  fallbackUrl={
-                                    icon ??
-                                    getDefaultCatalogImage(
-                                      "inventory",
-                                      ingredient.name,
-                                    )
-                                  }
-                                  fit={icon ? "contain" : photo?.fit}
-                                  imageUrl={ingredient.image_url}
-                                  organizationId={membership.organization_id}
-                                />
-                                <div>
-                                  <p className="font-semibold">
-                                    {ingredient.name}
-                                  </p>
-                                  {canManage ? (
-                                    <IngredientEditForm
-                                      ingredient={ingredient}
-                                      categories={categories}
-                                    />
-                                  ) : null}
-                                </div>
+                <SearchableTable
+                  head={
+                    <tr>
+                      <th className="px-6 py-3 font-semibold" scope="col">
+                        Product
+                      </th>
+                      <th className="px-4 py-3 font-semibold" scope="col">
+                        Category
+                      </th>
+                      <th className="px-4 py-3 font-semibold" scope="col">
+                        Base unit
+                      </th>
+                    </tr>
+                  }
+                  label="Search ingredients"
+                  noun="ingredients"
+                  placeholder="Name or category…"
+                  rows={ingredients.map((ingredient) => {
+                    const icon = getIngredientIcon(ingredient.name);
+                    const photo = getInventoryPhoto({
+                      name: ingredient.name,
+                    });
+                    return {
+                      id: `ingredient-${ingredient.id}`,
+                      text: `${ingredient.name} ${ingredient.category}`,
+                      cells: (
+                        <>
+                          <td className="px-6 py-4">
+                            <div className="flex items-center gap-3">
+                              <CatalogImage
+                                alt={`${ingredient.name} ingredient`}
+                                canUpload={canManage}
+                                compact
+                                currentPath={ingredient.image_path}
+                                entityId={ingredient.id}
+                                entityType="ingredients"
+                                fallbackUrl={
+                                  icon ??
+                                  getDefaultCatalogImage(
+                                    "inventory",
+                                    ingredient.name,
+                                  )
+                                }
+                                fit={icon ? "contain" : photo?.fit}
+                                imageUrl={ingredient.image_url}
+                                organizationId={membership.organization_id}
+                              />
+                              <div>
+                                <p className="font-semibold">
+                                  {ingredient.name}
+                                </p>
+                                {canManage ? (
+                                  <IngredientEditForm
+                                    ingredient={ingredient}
+                                    categories={categories}
+                                  />
+                                ) : null}
                               </div>
-                            </td>
-                            <td className="px-4 py-4 text-secondary">
-                              {ingredient.category}
-                            </td>
-                            <td className="px-4 py-4 text-muted-foreground">
-                              {unitLabel(ingredient.default_unit)}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                            </div>
+                          </td>
+                          <td className="px-4 py-4 text-secondary">
+                            {ingredient.category}
+                          </td>
+                          <td className="px-4 py-4 text-muted-foreground">
+                            {unitLabel(ingredient.default_unit)}
+                          </td>
+                        </>
+                      ),
+                    };
+                  })}
+                />
               </div>
             </details>
           </section>
@@ -374,109 +374,121 @@ export default async function InventoryPage() {
                   </p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[760px] text-left text-sm">
-                    <thead className="bg-surface-muted text-xs uppercase tracking-wide text-muted-foreground">
-                      <tr>
-                        <th className="px-6 py-3 font-semibold">Product</th>
-                        <th className="px-4 py-3 font-semibold">Ingredient</th>
-                        <th className="px-4 py-3 font-semibold">On hand</th>
-                        <th className="px-4 py-3 font-semibold">Reorder at</th>
-                        <th className="px-4 py-3 font-semibold">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border-subtle">
-                      {rows.map((row) => {
-                        const photo = getInventoryPhoto({
-                          name: row.name,
-                          brand: row.brand,
-                          ingredientName: row.ingredient?.name,
-                        });
-                        return (
-                          <tr
-                            className="scroll-mt-24 target:bg-accent/10"
-                            id={`product-${row.id}`}
-                            key={row.id}
-                          >
-                            <td className="px-6 py-4">
-                              <div className="flex items-center gap-3">
-                                <CatalogImage
-                                  alt={`${row.brand} ${row.name}`}
-                                  canUpload={canManage}
-                                  compact
-                                  currentPath={row.image_path}
-                                  entityId={row.id}
-                                  entityType="products"
-                                  fallbackUrl={photo?.src ?? fallbackImage}
-                                  fit={photo?.fit}
-                                  imageUrl={row.image_url}
-                                  organizationId={membership.organization_id}
-                                />
-                                <div>
-                                  <p className="font-semibold">
-                                    {row.brand} {row.name}
+                <SearchableTable
+                  head={
+                    <tr>
+                      <th className="px-6 py-3 font-semibold">Product</th>
+                      <th className="px-4 py-3 font-semibold">Ingredient</th>
+                      <th className="px-4 py-3 font-semibold">On hand</th>
+                      <th className="px-4 py-3 font-semibold">Reorder at</th>
+                      <th className="px-4 py-3 font-semibold">Status</th>
+                    </tr>
+                  }
+                  label="Search products"
+                  noun="products"
+                  placeholder="Brand, name, ingredient, or barcode…"
+                  rows={rows.map((row) => {
+                    const photo = getInventoryPhoto({
+                      name: row.name,
+                      brand: row.brand,
+                      ingredientName: row.ingredient?.name,
+                    });
+                    return {
+                      id: `product-${row.id}`,
+                      text: [
+                        row.brand,
+                        row.name,
+                        row.variant,
+                        row.ingredient?.name,
+                        row.ingredient?.category,
+                        row.barcode,
+                      ]
+                        .filter(Boolean)
+                        .join(" "),
+                      cells: (
+                        <>
+                          <td className="px-6 py-4">
+                            <div className="flex items-center gap-3">
+                              <CatalogImage
+                                alt={`${row.brand} ${row.name}`}
+                                canUpload={canManage}
+                                compact
+                                currentPath={row.image_path}
+                                entityId={row.id}
+                                entityType="products"
+                                fallbackUrl={photo?.src ?? fallbackImage}
+                                fit={photo?.fit}
+                                imageUrl={row.image_url}
+                                organizationId={membership.organization_id}
+                              />
+                              <div>
+                                <p className="font-semibold">
+                                  {row.brand} {row.name}
+                                </p>
+                                <p className="mt-0.5 text-xs text-muted-foreground">
+                                  {row.bottle_size
+                                    ? renderStock(
+                                        row.bottle_size,
+                                        row.ingredient?.base_unit ?? "each",
+                                        row.stock_unit,
+                                        volumeUnit,
+                                      )
+                                    : "Size not set"}
+                                </p>
+                                {!row.image_path &&
+                                !row.image_url &&
+                                photo?.isIngredientReference ? (
+                                  <p className="mt-1 text-xs text-muted-foreground">
+                                    Ingredient reference photo
                                   </p>
-                                  <p className="mt-0.5 text-xs text-muted-foreground">
-                                    {row.bottle_size
-                                      ? renderStock(
-                                          row.bottle_size,
-                                          row.ingredient?.base_unit ?? "each",
-                                          row.stock_unit,
-                                          volumeUnit,
-                                        )
-                                      : "Size not set"}
-                                  </p>
-                                  {!row.image_path &&
-                                  !row.image_url &&
-                                  photo?.isIngredientReference ? (
-                                    <p className="mt-1 text-xs text-muted-foreground">
-                                      Ingredient reference photo
-                                    </p>
-                                  ) : null}
-                                  {canManage ? (
-                                    <ProductEditForm
-                                      baseUnit={
-                                        row.ingredient?.base_unit ?? "each"
-                                      }
-                                      locationId={location.id}
-                                      product={row}
-                                    />
-                                  ) : null}
-                                </div>
+                                ) : null}
+                                {canManage ? (
+                                  <ProductEditForm
+                                    baseUnit={
+                                      row.ingredient?.base_unit ?? "each"
+                                    }
+                                    locationId={location.id}
+                                    product={row}
+                                  />
+                                ) : null}
                               </div>
-                            </td>
-                            <td className="px-4 py-4 text-secondary">
-                              {row.ingredient?.name ?? "Unknown"}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-4 font-semibold">
-                              {renderStock(
-                                row.quantity,
-                                row.ingredient?.base_unit ?? "each",
-                                row.stock_unit,
-                                volumeUnit,
-                              )}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-4 text-muted-foreground">
-                              {renderStock(
-                                row.reorderPoint,
-                                row.ingredient?.base_unit ?? "each",
-                                row.stock_unit,
-                                volumeUnit,
-                              )}
-                            </td>
-                            <td className="px-4 py-4">
-                              <span
-                                className={`rounded-full px-2.5 py-1 text-xs font-semibold ${row.lowStock ? "bg-warning-soft text-warning" : "bg-success-soft text-success"}`}
-                              >
-                                {row.lowStock ? "Low stock" : "In stock"}
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                            </div>
+                          </td>
+                          <td className="px-4 py-4 text-secondary">
+                            {row.ingredient?.name ?? "Unknown"}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-4 font-semibold">
+                            {renderStock(
+                              row.quantity,
+                              row.ingredient?.base_unit ?? "each",
+                              row.stock_unit,
+                              volumeUnit,
+                            )}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-4 text-muted-foreground">
+                            {renderStock(
+                              row.reorderPoint,
+                              row.ingredient?.base_unit ?? "each",
+                              row.stock_unit,
+                              volumeUnit,
+                            )}
+                          </td>
+                          <td className="px-4 py-4">
+                            <span
+                              className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${row.lowStock ? "bg-warning-soft text-warning" : row.quantity > 0 ? "bg-success-soft text-success" : "bg-surface-muted text-muted-foreground"}`}
+                            >
+                              {row.lowStock
+                                ? "Low stock"
+                                : row.quantity > 0
+                                  ? "In stock"
+                                  : "Out of stock"}
+                            </span>
+                          </td>
+                        </>
+                      ),
+                    };
+                  })}
+                />
               )}
             </div>
           </details>

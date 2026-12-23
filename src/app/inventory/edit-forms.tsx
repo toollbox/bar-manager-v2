@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+import { ScanBarcodeButton } from "@/components/scan-barcode";
 import { InventoryMeasurements } from "./inventory-measurements";
 import type { BaseUnit } from "@/domain/units";
 import { BaseUnitSelect } from "./base-unit-select";
@@ -137,10 +138,35 @@ type Product = {
   name: string;
   bottle_size: number | null;
   stock_unit: string;
+  barcode: string | null;
   image_url: string | null;
   reorderPoint: number;
   targetStock: number;
 };
+function BarcodeField({ saved }: { saved: string }) {
+  const [value, setValue] = useState(saved);
+  return (
+    <div className="col-span-2 flex items-end gap-2">
+      <label className="min-w-0 flex-1 text-xs">
+        Barcode
+        <input
+          autoComplete="off"
+          className={input}
+          inputMode="numeric"
+          name="barcode"
+          onChange={(event) => setValue(event.target.value)}
+          placeholder="Scan, or type the digits"
+          value={value}
+        />
+      </label>
+      <ScanBarcodeButton
+        className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold text-secondary hover:bg-surface-muted"
+        label="Scan"
+        onBarcode={setValue}
+      />
+    </div>
+  );
+}
 export function ProductEditForm({
   product,
   locationId,
@@ -190,6 +216,11 @@ export function ProductEditForm({
             inputClass={input}
           />
         </div>
+        {/* Keyed so a barcode saved elsewhere replaces what is shown here. */}
+        <BarcodeField
+          key={product.barcode ?? ""}
+          saved={product.barcode ?? ""}
+        />
         <label className="col-span-2 text-xs">
           Image URL
           <input

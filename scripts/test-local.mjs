@@ -826,6 +826,43 @@ export async function runIntegration() {
     );
     console.log("PASS: product barcodes are saved and unique per workspace");
 
+    // The same brand and name cannot be added twice, whatever the case.
+    const twin = await makeProduct("  no code a ");
+    assert.equal(twin.error?.code, "23505", "same brand and name is blocked");
+    // Editing keeps the barcode when left out, and changes or clears it.
+    const editProduct = (client, barcode) =>
+      client.rpc("update_inventory_product", {
+        target_organization_id: org,
+        target_location_id: location,
+        target_product_id: scanned.data,
+        product_brand: "Scan Brand",
+        product_name: "Scanned One",
+        product_bottle_size: 700,
+        product_cost: null,
+        product_reorder_point: 0,
+        product_target_stock: 0,
+        ...(barcode === undefined ? {} : { product_barcode: barcode }),
+      });
+    const barcodeNow = async () =>
+      (
+        await f.admin
+          .from("inventory_products")
+          .select("barcode")
+          .eq("id", scanned.data)
+          .single()
+      ).data.barcode;
+    assert.equal((await editProduct(api)).error, null);
+    assert.equal(await barcodeNow(), "5000299225004", "left out keeps it");
+    assert.equal((await editProduct(api, " 5000299225011 ")).error, null);
+    assert.equal(await barcodeNow(), "5000299225011", "a new one replaces it");
+    assert.equal((await editProduct(api, "")).error, null);
+    assert.equal(await barcodeNow(), null, "an empty one removes it");
+    assert.ok(
+      (await editProduct(localClients().client(), "5000299225004")).error,
+      "signed-out callers cannot edit",
+    );
+    console.log("PASS: duplicate names are blocked and an edit can change the barcode");
+
     // Volume unit preference: only ml or fl_oz, only your own row.
     for (const unit of ["fl_oz", "ml"]) {
       assert.equal(
