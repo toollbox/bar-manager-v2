@@ -12,12 +12,9 @@ import {
   useState,
 } from "react";
 import { GlasswarePicker } from "@/components/glassware-picker";
+import { PhotoField } from "@/components/photo-field";
 import { QuantityField } from "@/components/quantity-field";
-import {
-  checkImageFile,
-  IMAGE_ACCEPT,
-  uploadCatalogImage,
-} from "@/lib/catalog-image-upload";
+import { checkImageFile, uploadCatalogImage } from "@/lib/catalog-image-upload";
 import { MAX_RECIPE_LINES } from "@/domain/cocktails";
 import { resolveStockUnit } from "@/domain/units";
 
@@ -131,15 +128,16 @@ export function CocktailCreateForm({
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
-  const photo = useRef<HTMLInputElement>(null);
   // Bumping the key clears the recipe rows after a successful save; the plain
   // fields are cleared by React when the form action finishes.
   const [formKey, setFormKey] = useState(0);
   const [state, action, pending] = useActionState(
     async (previous: CocktailFormState, formData: FormData) => {
-      // The photo is not part of the form data (it is too big for a server
-      // action); it is read here and uploaded once the cocktail has an id.
-      const file = photo.current?.files?.[0];
+      // The photo is too big for a server action, so it is taken out of the
+      // form data here and uploaded once the cocktail has an id.
+      const chosen = formData.get("photo");
+      formData.delete("photo");
+      const file = chosen instanceof File && chosen.size > 0 ? chosen : null;
       if (file) {
         const problem = checkImageFile(file);
         if (problem) return { status: "error" as const, message: problem };
@@ -178,19 +176,10 @@ export function CocktailCreateForm({
       ref={formRef}
     >
       <Fields />
-      <label className="block text-sm font-medium text-secondary">
-        Photo{" "}
-        <span className="font-normal text-muted-foreground">(optional)</span>
-        <input
-          accept={IMAGE_ACCEPT}
-          className={`${inputClass} file:mr-3 file:rounded-lg file:border-0 file:bg-surface-subtle file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-secondary`}
-          ref={photo}
-          type="file"
-        />
-        <span className="mt-1 block text-xs font-normal text-muted-foreground">
-          JPG, PNG, WebP or AVIF, up to 5 MB. It is saved with the cocktail.
-        </span>
-      </label>
+      <PhotoField
+        name="photo"
+        note="JPG, PNG, WebP or AVIF, up to 5 MB. It is saved with the cocktail."
+      />
       <RecipeRows ingredients={ingredients} key={formKey} products={products} />
       {state.errors ? (
         <p className="text-sm text-danger">Check the cocktail details.</p>

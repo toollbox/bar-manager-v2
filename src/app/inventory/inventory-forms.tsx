@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowDownToLine, Camera, Plus, Tag, X } from "lucide-react";
+import { ArrowDownToLine, Plus, Tag, X } from "lucide-react";
 import { useActionState, useRef, useState, useTransition } from "react";
+import { PhotoField } from "@/components/photo-field";
 import { QuantityField } from "@/components/quantity-field";
 import { ScanBarcodeButton } from "@/components/scan-barcode";
-import { IMAGE_ACCEPT, uploadCatalogImage } from "@/lib/catalog-image-upload";
+import { uploadCatalogImage } from "@/lib/catalog-image-upload";
 import { useVolumeUnit } from "@/components/volume-unit-context";
 import {
   formatStockQuantity,
@@ -182,8 +183,6 @@ export function ProductForm({
     { status: "invalid" | "existing" }
   > | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const [photoName, setPhotoName] = useState("");
-  const photoRef = useRef<HTMLInputElement>(null);
   const [looking, startLookup] = useTransition();
   const selected = ingredients.find(
     (ingredient) => ingredient.id === ingredientId,
@@ -250,7 +249,6 @@ export function ProductForm({
         setBottleSize(undefined);
         setScanNotice(null);
         setMatch(null);
-        setPhotoName("");
       }}
       ref={formRef}
     >
@@ -370,35 +368,7 @@ export function ProductForm({
           />
         </label>
       </div>
-      <div className="text-sm font-medium text-secondary">
-        Photo{" "}
-        <span className="font-normal text-muted-foreground">(optional)</span>
-        <input
-          accept={IMAGE_ACCEPT}
-          capture="environment"
-          className="hidden"
-          name="photo"
-          onChange={(event) =>
-            setPhotoName(event.currentTarget.files?.[0]?.name ?? "")
-          }
-          ref={photoRef}
-          type="file"
-        />
-        <div className="mt-1.5 flex items-center gap-3">
-          <button
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-secondary hover:bg-surface-muted"
-            onClick={() => photoRef.current?.click()}
-            type="button"
-          >
-            <Camera size={17} /> {photoName ? "Retake photo" : "Take photo"}
-          </button>
-          {photoName ? (
-            <span className="min-w-0 truncate text-xs font-normal text-muted-foreground">
-              {photoName}
-            </span>
-          ) : null}
-        </div>
-      </div>
+      <PhotoField name="photo" />
       <label className="block text-sm font-medium text-secondary">
         Product image URL{" "}
         <span className="font-normal text-muted-foreground">(optional)</span>

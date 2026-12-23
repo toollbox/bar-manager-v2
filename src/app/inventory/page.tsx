@@ -393,6 +393,12 @@ export default async function InventoryPage() {
                       brand: row.brand,
                       ingredientName: row.ingredient?.name,
                     });
+                    // A photo of this very bottle wins; otherwise show the
+                    // ingredient's icon, not a photo of another brand.
+                    const icon =
+                      photo && !photo.isIngredientReference
+                        ? null
+                        : getIngredientIcon(row.ingredient?.name ?? "");
                     return {
                       id: `product-${row.id}`,
                       text: [
@@ -416,8 +422,10 @@ export default async function InventoryPage() {
                                 currentPath={row.image_path}
                                 entityId={row.id}
                                 entityType="products"
-                                fallbackUrl={photo?.src ?? fallbackImage}
-                                fit={photo?.fit}
+                                fallbackUrl={
+                                  icon ?? photo?.src ?? fallbackImage
+                                }
+                                fit={icon ? "contain" : photo?.fit}
                                 imageUrl={row.image_url}
                                 organizationId={membership.organization_id}
                               />
@@ -437,6 +445,7 @@ export default async function InventoryPage() {
                                 </p>
                                 {!row.image_path &&
                                 !row.image_url &&
+                                !icon &&
                                 photo?.isIngredientReference ? (
                                   <p className="mt-1 text-xs text-muted-foreground">
                                     Ingredient reference photo

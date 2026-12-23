@@ -21,6 +21,7 @@ vi.mock("@/data/auth", () => ({
 import { getIngredientUnit } from "@/data/measurement";
 import {
   createInventoryProduct,
+  removeCatalogImage,
   setCatalogActive,
   updateCatalogImage,
 } from "./actions";
@@ -73,6 +74,38 @@ describe("updateCatalogImage", () => {
     await expect(
       updateCatalogImage("ingredients", UUID, `${prefix}x.png`),
     ).rejects.toThrow("no permission");
+  });
+});
+
+describe("removeCatalogImage", () => {
+  it("clears the picture in this workspace, then deletes the file", async () => {
+    const path = `${prefix}photo.jpg`;
+    const read = fakeQuery({ data: { image_path: path }, error: null });
+    const write = fakeQuery({ data: { id: UUID }, error: null });
+    from.mockReturnValueOnce(read.query).mockReturnValueOnce(write.query);
+    const remove = vi.fn().mockResolvedValue({ error: null });
+    requireRole.mockResolvedValue({
+      supabase: { from, storage: { from: () => ({ remove }) } },
+      membership: { organization_id: OTHER_UUID, role: "manager" },
+    });
+    await expect(removeCatalogImage("ingredients", UUID)).resolves.toEqual({
+      error: null,
+    });
+    expect(write.args("update")).toEqual([{ image_path: null }]);
+    expect(write.calls).toContainEqual(["eq", ["organization_id", OTHER_UUID]]);
+    expect(remove).toHaveBeenCalledWith([path]);
+  });
+
+  it("keeps the file when the item could not be changed", async () => {
+    from
+      .mockReturnValueOnce(
+        fakeQuery({ data: { image_path: "x" }, error: null }).query,
+      )
+      .mockReturnValueOnce(
+        fakeQuery({ data: null, error: { message: "no" } }).query,
+      );
+    const result = await removeCatalogImage("products", UUID);
+    expect(result.error).toBe("Could not remove the photo.");
   });
 });
 

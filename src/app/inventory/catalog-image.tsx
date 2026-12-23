@@ -1,9 +1,11 @@
 "use client";
 
-import { Camera, LoaderCircle } from "lucide-react";
+import { ImageUp, LoaderCircle, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
+import { removeCatalogImage } from "@/app/inventory/actions";
+import { TakePhotoButton } from "@/components/take-photo";
 import { getStorageImageUrl } from "@/lib/catalog-images";
 import { uploadCatalogImage } from "@/lib/catalog-image-upload";
 
@@ -39,6 +41,8 @@ export function CatalogImage({
   const src =
     (currentPath && getStorageImageUrl(currentPath)) || imageUrl || fallbackUrl;
 
+  const buttonClass = `${compact ? "text-xs" : "w-full rounded-xl border border-border px-3 py-2 text-sm"} inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-semibold text-secondary hover:bg-surface-muted disabled:opacity-60`;
+
   async function upload(file?: File) {
     if (!file) return;
     setUploading(true);
@@ -55,6 +59,20 @@ export function CatalogImage({
     else router.refresh();
   }
 
+  async function remove() {
+    if (!confirm("Remove this photo? It cannot be brought back.")) return;
+    setUploading(true);
+    setError(null);
+    try {
+      const result = await removeCatalogImage(entityType, entityId);
+      if (result.error) setError(result.error);
+      else router.refresh();
+    } catch {
+      setError("Could not remove the photo. Refresh and try again.");
+    }
+    setUploading(false);
+  }
+
   return (
     <div className={compact ? "flex items-center gap-3" : "space-y-3"}>
       <div
@@ -62,9 +80,11 @@ export function CatalogImage({
         className={`relative overflow-hidden bg-surface-subtle ${compact ? "size-16 shrink-0 rounded-xl" : `${aspect === "portrait" ? "aspect-[4/5]" : aspect === "square" ? "aspect-square" : "aspect-[4/3]"} w-full rounded-2xl`}`}
         role="img"
         style={{
-          backgroundImage: `${fit === "cover" ? "linear-gradient(to top, rgba(28,25,23,.12), transparent 55%), " : ""}url("${src.replaceAll('"', "%22")}")`,
+          backgroundImage: `${fit === "cover" && !compact ? "linear-gradient(to top, rgba(28,25,23,.12), transparent 55%), " : ""}url("${src.replaceAll('"', "%22")}")`,
           backgroundPosition: "center",
-          backgroundSize: currentPath || imageUrl ? "cover" : fit,
+          // The small tile shows all of a tall bottle photo instead of its middle.
+          backgroundSize:
+            currentPath || imageUrl ? (compact ? "contain" : "cover") : fit,
           backgroundRepeat: "no-repeat",
         }}
       >
@@ -89,15 +109,39 @@ export function CatalogImage({
                 ref={inputRef}
                 type="file"
               />
-              <button
-                className={`${compact ? "text-xs" : "w-full rounded-xl border border-border px-3 py-2 text-sm"} inline-flex items-center justify-center gap-1.5 font-semibold text-secondary hover:bg-surface-muted disabled:opacity-60`}
-                disabled={uploading}
-                onClick={() => inputRef.current?.click()}
-                type="button"
+              <div
+                className={
+                  compact
+                    ? "flex flex-col items-start gap-2"
+                    : "grid grid-cols-2 gap-2"
+                }
               >
-                <Camera size={compact ? 14 : 16} />{" "}
-                {currentPath ? "Replace" : "Upload image"}
-              </button>
+                <TakePhotoButton
+                  className={buttonClass}
+                  disabled={uploading}
+                  iconSize={compact ? 14 : 16}
+                  onPhoto={(photo) => void upload(photo)}
+                />
+                <button
+                  className={buttonClass}
+                  disabled={uploading}
+                  onClick={() => inputRef.current?.click()}
+                  type="button"
+                >
+                  <ImageUp size={compact ? 14 : 16} />{" "}
+                  {currentPath ? "Replace" : "Upload image"}
+                </button>
+                {currentPath ? (
+                  <button
+                    className={`${buttonClass} ${compact ? "" : "col-span-2"}`}
+                    disabled={uploading}
+                    onClick={() => void remove()}
+                    type="button"
+                  >
+                    <Trash2 size={compact ? 14 : 16} /> Remove photo
+                  </button>
+                ) : null}
+              </div>
               {error ? (
                 <p className="mt-1 text-xs text-danger">{error}</p>
               ) : null}

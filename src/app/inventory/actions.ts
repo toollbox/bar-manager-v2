@@ -262,6 +262,46 @@ export async function updateCatalogImage(
   return { error: null };
 }
 
+/**
+ * Takes an uploaded picture off a catalog item, which then shows its image
+ * link, icon or default picture again. The file is deleted afterward.
+ */
+export async function removeCatalogImage(
+  entityType: "ingredients" | "products" | "cocktails",
+  entityId: string,
+) {
+  if (
+    !z.enum(["ingredients", "products", "cocktails"]).safeParse(entityType)
+      .success ||
+    !z.uuid().safeParse(entityId).success
+  ) {
+    return { error: "Invalid catalog item." };
+  }
+  const { supabase, membership } = await requireInventoryManager();
+  const table = entityType === "products" ? "inventory_products" : entityType;
+  const { data: item } = await supabase
+    .from(table)
+    .select("image_path")
+    .eq("id", entityId)
+    .eq("organization_id", membership.organization_id)
+    .maybeSingle();
+  if (!item) return { error: "Could not remove the photo." };
+  if (item.image_path) {
+    const { error } = await supabase
+      .from(table)
+      .update({ image_path: null })
+      .eq("id", entityId)
+      .eq("organization_id", membership.organization_id)
+      .select("id")
+      .single();
+    if (error) return { error: "Could not remove the photo." };
+    await supabase.storage.from("catalog-images").remove([item.image_path]);
+  }
+
+  revalidatePath(entityType === "cocktails" ? "/cocktails" : "/inventory");
+  return { error: null };
+}
+
 export async function recordStockMovement(
   _state: InventoryFormState,
   formData: FormData,
