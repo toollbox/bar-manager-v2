@@ -5,6 +5,7 @@ import { ingredientCategories } from "@/domain/ingredient-categories";
 import {
   getDefaultIngredientIcon,
   getIngredientIcon,
+  getInventoryIcon,
 } from "./ingredient-icons";
 
 describe("getIngredientIcon", () => {
@@ -58,5 +59,17 @@ describe("getDefaultIngredientIcon", () => {
       expect(getDefaultIngredientIcon("Oddity", category).src).toContain(
         "/other.png",
       );
+  });
+});
+
+describe("getInventoryIcon", () => {
+  it("uses the ingredient's own icon, else the default with its name", () => {
+    expect(getInventoryIcon("White Rum", "Spirit")).toEqual({
+      src: "/images/ingredients/white-rum.png",
+    });
+    expect(getInventoryIcon("Falernum", "Syrup")).toMatchObject({
+      src: "/images/ingredient-defaults/syrup.png",
+      label: { lines: [{ text: "FALERNUM" }] },
+    });
   });
 });

@@ -304,14 +304,10 @@ Photo authors, Wikimedia Commons sources, and individual image licenses are
 listed in `public/images/cocktails/credits.json` and shown below default photos.
 To restore missing bundled assets, run `node scripts/download-cocktail-photos.mjs`.
 
-Inventory also includes 15 local reference photographs covering the 14 starter
-ingredients and 15 starter products. Known products match by brand and product
-name; other products use their ingredient's photo, labeled as an ingredient
-reference. Custom uploads and image URLs always take priority. Bottle reference
-photos show the entire bottle; packaging and sizes may differ from your stock.
-Sources and licenses are in `public/images/inventory/credits.json`, with credits
-below ingredient images and under “Photo credit” in product rows. Restore missing
-assets with `node scripts/download-inventory-photos.mjs`.
+Inventory shows a photo only when someone added one. Until then, ingredients and
+their products show the ingredient's cartoon icon from
+`public/images/ingredients`, or a default icon for its category from
+`public/images/ingredient-defaults`, with the ingredient's name on the label.
 
 Cocktail recipes use one of three product-selection rules: any available brand,
 prefer a named product while allowing substitution, or require an exact product.

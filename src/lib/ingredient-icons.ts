@@ -138,3 +138,15 @@ export function getDefaultIngredientIcon(name: string, category?: string) {
     label: icon.label ? layOutLabel(name, icon.label) : undefined,
   };
 }
+
+/**
+ * The picture for an ingredient, or a product made from it, until someone adds
+ * a photo: the ingredient's own icon, else the default one.
+ */
+export function getInventoryIcon(
+  name: string,
+  category?: string,
+): { src: string; label?: IconLabel } {
+  const src = getIngredientIcon(name);
+  return src ? { src } : getDefaultIngredientIcon(name, category);
+}

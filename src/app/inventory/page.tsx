@@ -29,11 +29,7 @@ import { PageHeader } from "@/components/page-header";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { renderStock } from "@/components/quantity";
 import { unitLabel } from "@/domain/units";
-import { getInventoryPhoto } from "@/lib/catalog-images";
-import {
-  getDefaultIngredientIcon,
-  getIngredientIcon,
-} from "@/lib/ingredient-icons";
+import { getInventoryIcon } from "@/lib/ingredient-icons";
 import { SearchableTable } from "./searchable-table";
 
 export default async function InventoryPage() {
@@ -276,17 +272,10 @@ export default async function InventoryPage() {
                   noun="ingredients"
                   placeholder="Name or category…"
                   rows={ingredients.map((ingredient) => {
-                    const icon = getIngredientIcon(ingredient.name);
-                    const photo = getInventoryPhoto({
-                      name: ingredient.name,
-                    });
-                    const drawn =
-                      icon || photo
-                        ? null
-                        : getDefaultIngredientIcon(
-                            ingredient.name,
-                            ingredient.category,
-                          );
+                    const icon = getInventoryIcon(
+                      ingredient.name,
+                      ingredient.category,
+                    );
                     return {
                       id: `ingredient-${ingredient.id}`,
                       text: `${ingredient.name} ${ingredient.category}`,
@@ -301,11 +290,9 @@ export default async function InventoryPage() {
                                 currentPath={ingredient.image_path}
                                 entityId={ingredient.id}
                                 entityType="ingredients"
-                                fallbackLabel={drawn?.label}
-                                fallbackUrl={
-                                  icon ?? photo?.src ?? drawn?.src ?? ""
-                                }
-                                fit={icon || drawn ? "contain" : photo?.fit}
+                                fallbackLabel={icon.label}
+                                fallbackUrl={icon.src}
+                                fit="contain"
                                 imageUrl={ingredient.image_url}
                                 organizationId={membership.organization_id}
                               />
@@ -391,24 +378,10 @@ export default async function InventoryPage() {
                   noun="products"
                   placeholder="Brand, name, ingredient, or barcode…"
                   rows={rows.map((row) => {
-                    const photo = getInventoryPhoto({
-                      name: row.name,
-                      brand: row.brand,
-                      ingredientName: row.ingredient?.name,
-                    });
-                    // A photo of this very bottle wins; otherwise show the
-                    // ingredient's icon, not a photo of another brand.
-                    const icon =
-                      photo && !photo.isIngredientReference
-                        ? null
-                        : getIngredientIcon(row.ingredient?.name ?? "");
-                    const drawn =
-                      icon || photo
-                        ? null
-                        : getDefaultIngredientIcon(
-                            row.ingredient?.name ?? "",
-                            row.ingredient?.category,
-                          );
+                    const icon = getInventoryIcon(
+                      row.ingredient?.name ?? "",
+                      row.ingredient?.category,
+                    );
                     return {
                       id: `product-${row.id}`,
                       text: [
@@ -434,11 +407,9 @@ export default async function InventoryPage() {
                                 currentPath={row.image_path}
                                 entityId={row.id}
                                 entityType="products"
-                                fallbackLabel={drawn?.label}
-                                fallbackUrl={
-                                  icon ?? photo?.src ?? drawn?.src ?? ""
-                                }
-                                fit={icon || drawn ? "contain" : photo?.fit}
+                                fallbackLabel={icon.label}
+                                fallbackUrl={icon.src}
+                                fit="contain"
                                 imageUrl={row.image_url}
                                 organizationId={membership.organization_id}
                               />
@@ -456,14 +427,6 @@ export default async function InventoryPage() {
                                       )
                                     : "Size not set"}
                                 </p>
-                                {!row.image_path &&
-                                !row.image_url &&
-                                !icon &&
-                                photo?.isIngredientReference ? (
-                                  <p className="mt-1 text-xs text-muted-foreground">
-                                    Ingredient reference photo
-                                  </p>
-                                ) : null}
                                 {canManage ? (
                                   <ProductEditForm
                                     baseUnit={
