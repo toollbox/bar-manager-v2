@@ -363,7 +363,9 @@ export async function recordStockMovement(
       status: "error",
       message: error.message.includes("Insufficient inventory")
         ? "This movement would make inventory negative."
-        : "Could not record the stock movement.",
+        : error.message.includes("not available at this location")
+          ? "This product is not set up at this location yet. Save its stock targets on the Inventory page first."
+          : "Could not record the stock movement.",
     };
   }
 

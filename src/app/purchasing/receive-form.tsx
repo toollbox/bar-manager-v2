@@ -16,15 +16,24 @@ export function ReceiveForm({
   suggestedQuantity,
   unit,
   stockUnit,
+  notes = "Received from purchase plan",
+  onReceived,
 }: {
   productId: string;
   locationId: string;
   suggestedQuantity: number;
   unit: BaseUnit;
   stockUnit: string;
+  notes?: string;
+  /** Called with the result text once the stock is saved. */
+  onReceived?: (message: string) => void;
 }) {
   const [state, action, pending] = useActionState(
-    recordStockMovement,
+    async (previous: InventoryFormState, formData: FormData) => {
+      const result = await recordStockMovement(previous, formData);
+      if (result.status === "success") onReceived?.(result.message ?? "");
+      return result;
+    },
     {} as InventoryFormState,
   );
   return (
@@ -33,7 +42,7 @@ export function ReceiveForm({
       <input name="locationId" type="hidden" value={locationId} />
       <input name="movementType" type="hidden" value="purchase" />
       <input name="correctionDirection" type="hidden" value="add" />
-      <input name="notes" type="hidden" value="Received from purchase plan" />
+      <input name="notes" type="hidden" value={notes} />
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1 text-xs font-semibold text-secondary">
           <QuantityField

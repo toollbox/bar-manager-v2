@@ -1,7 +1,7 @@
 import { CircleCheck, PackageOpen, ShoppingCart } from "lucide-react";
 
 import { ReceiveForm } from "@/app/purchasing/receive-form";
-import { ScanToFind } from "@/app/purchasing/scan-to-find";
+import { ScanDelivery } from "@/app/purchasing/scan-delivery";
 import { fetchAll } from "@/data/paginate";
 import { getVolumeUnit } from "@/data/volume-unit";
 import { requireWorkspace } from "@/data/workspace";
@@ -128,12 +128,19 @@ export default async function PurchasingPage() {
             <h2 className="mt-0.5 truncate font-semibold">{location.name}</h2>
           </div>
           {canReceive ? (
-            <ScanToFind
+            <ScanDelivery
+              locationId={location.id}
+              locationName={location.name}
               items={rows.map((row) => ({
                 id: row.id,
                 label: `${row.brand} ${row.name}`,
                 barcode: row.barcode,
                 due: row.isLow,
+                quantity: row.quantity,
+                bottleSize:
+                  row.bottle_size === null ? null : Number(row.bottle_size),
+                baseUnit: row.ingredient?.base_unit ?? "each",
+                stockUnit: row.stock_unit,
               }))}
             />
           ) : null}

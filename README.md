@@ -326,7 +326,9 @@ movements, updates balances, and creates production history together.
 The operations dashboard reports live product, recipe, low-stock, and daily
 production totals. Purchasing recommendations refill products from their
 reorder point to target stock, round quantities to whole bottles when possible,
-and support receiving the delivery into inventory.
+and support receiving the delivery into inventory. **Scan delivery** adds stock
+for any product, on the reorder list or not, and can save a new barcode to a
+product that has none.
 
 Owners can load a repeat-safe starter bar from the dashboard, in development
 only: the card and its server action are off unless
