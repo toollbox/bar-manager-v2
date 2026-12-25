@@ -81,12 +81,15 @@ export function IngredientEditForm({
     {} as InventoryFormState,
   );
   return (
-    <details className="mt-3">
-      <summary className="cursor-pointer text-xs font-semibold text-secondary">
+    <details className="mt-2">
+      <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">
         Edit ingredient
       </summary>
-      <form action={action} className="mt-3 space-y-2">
-        <label className="block text-xs">
+      <form
+        action={action}
+        className="mt-3 grid max-w-xl grid-cols-1 gap-2 sm:min-w-96 sm:grid-cols-2"
+      >
+        <label className="text-xs sm:col-span-2">
           Name
           <input
             className={input}
@@ -95,7 +98,7 @@ export function IngredientEditForm({
             required
           />
         </label>
-        <label className="block text-xs">
+        <label className="text-xs">
           Category
           <CategorySelect
             className={input}
@@ -103,14 +106,14 @@ export function IngredientEditForm({
             categories={categories}
           />
         </label>
-        <label className="block text-xs">
+        <label className="text-xs">
           Base unit
           <BaseUnitSelect
             className={input}
             defaultValue={ingredient.default_unit}
           />
         </label>
-        <label className="block text-xs">
+        <label className="text-xs sm:col-span-2">
           Image URL
           <input
             className={input}
@@ -125,7 +128,9 @@ export function IngredientEditForm({
         >
           Save ingredient
         </button>
-        <Feedback state={state} />
+        <div className="sm:col-span-2">
+          <Feedback state={state} />
+        </div>
       </form>
       <ActiveForm active entity="ingredients" id={ingredient.id} />
     </details>

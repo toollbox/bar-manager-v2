@@ -282,7 +282,9 @@ export default async function InventoryPage() {
                       cells: (
                         <>
                           <td className="px-6 py-4">
-                            <div className="flex items-center gap-3">
+                            {/* On a phone the picture goes above the details, and the
+                                two fill the screen; the other columns scroll. */}
+                            <div className="flex w-[calc(100vw-6.25rem)] flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
                               <CatalogImage
                                 alt={`${ingredient.name} ingredient`}
                                 canUpload={canManage}
@@ -397,8 +399,6 @@ export default async function InventoryPage() {
                       cells: (
                         <>
                           <td className="px-6 py-4">
-                            {/* On a phone the picture goes above the details, and the
-                                two fill the screen; the other columns scroll. */}
                             <div className="flex w-[calc(100vw-6.25rem)] flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
                               <CatalogImage
                                 alt={`${row.brand} ${row.name}`}
