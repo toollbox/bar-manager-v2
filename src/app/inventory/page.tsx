@@ -29,11 +29,11 @@ import { PageHeader } from "@/components/page-header";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { renderStock } from "@/components/quantity";
 import { unitLabel } from "@/domain/units";
+import { getInventoryPhoto } from "@/lib/catalog-images";
 import {
-  getDefaultCatalogImage,
-  getInventoryPhoto,
-} from "@/lib/catalog-images";
-import { getIngredientIcon } from "@/lib/ingredient-icons";
+  getDefaultIngredientIcon,
+  getIngredientIcon,
+} from "@/lib/ingredient-icons";
 import { SearchableTable } from "./searchable-table";
 
 export default async function InventoryPage() {
@@ -151,7 +151,6 @@ export default async function InventoryPage() {
     transfer_in: "Transfer in",
     transfer_out: "Transfer out",
   };
-  const fallbackImage = getDefaultCatalogImage("inventory");
 
   return (
     <main className="min-h-screen bg-background text-foreground">
@@ -281,6 +280,13 @@ export default async function InventoryPage() {
                     const photo = getInventoryPhoto({
                       name: ingredient.name,
                     });
+                    const drawn =
+                      icon || photo
+                        ? null
+                        : getDefaultIngredientIcon(
+                            ingredient.name,
+                            ingredient.category,
+                          );
                     return {
                       id: `ingredient-${ingredient.id}`,
                       text: `${ingredient.name} ${ingredient.category}`,
@@ -295,14 +301,11 @@ export default async function InventoryPage() {
                                 currentPath={ingredient.image_path}
                                 entityId={ingredient.id}
                                 entityType="ingredients"
+                                fallbackLabel={drawn?.label}
                                 fallbackUrl={
-                                  icon ??
-                                  getDefaultCatalogImage(
-                                    "inventory",
-                                    ingredient.name,
-                                  )
+                                  icon ?? photo?.src ?? drawn?.src ?? ""
                                 }
-                                fit={icon ? "contain" : photo?.fit}
+                                fit={icon || drawn ? "contain" : photo?.fit}
                                 imageUrl={ingredient.image_url}
                                 organizationId={membership.organization_id}
                               />
@@ -399,6 +402,13 @@ export default async function InventoryPage() {
                       photo && !photo.isIngredientReference
                         ? null
                         : getIngredientIcon(row.ingredient?.name ?? "");
+                    const drawn =
+                      icon || photo
+                        ? null
+                        : getDefaultIngredientIcon(
+                            row.ingredient?.name ?? "",
+                            row.ingredient?.category,
+                          );
                     return {
                       id: `product-${row.id}`,
                       text: [
@@ -414,7 +424,9 @@ export default async function InventoryPage() {
                       cells: (
                         <>
                           <td className="px-6 py-4">
-                            <div className="flex items-center gap-3">
+                            {/* On a phone the picture goes above the details, and the
+                                two fill the screen; the other columns scroll. */}
+                            <div className="flex w-[calc(100vw-6.25rem)] flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
                               <CatalogImage
                                 alt={`${row.brand} ${row.name}`}
                                 canUpload={canManage}
@@ -422,10 +434,11 @@ export default async function InventoryPage() {
                                 currentPath={row.image_path}
                                 entityId={row.id}
                                 entityType="products"
+                                fallbackLabel={drawn?.label}
                                 fallbackUrl={
-                                  icon ?? photo?.src ?? fallbackImage
+                                  icon ?? photo?.src ?? drawn?.src ?? ""
                                 }
-                                fit={icon ? "contain" : photo?.fit}
+                                fit={icon || drawn ? "contain" : photo?.fit}
                                 imageUrl={row.image_url}
                                 organizationId={membership.organization_id}
                               />

@@ -1,8 +1,7 @@
 import cocktailPhotos from "../../public/images/cocktails/credits.json";
 import inventoryPhotos from "../../public/images/inventory/credits.json";
 
-const DEFAULT_INVENTORY_IMAGE =
-  "https://images.unsplash.com/photo-1752141918855-b7f49e1b11ed?auto=format&fit=crop&w=640&q=80";
+const DEFAULT_INVENTORY_IMAGE = "/images/ingredient-defaults/other.png";
 
 const DEFAULT_COCKTAIL_IMAGE =
   "https://images.unsplash.com/photo-1576670393064-0063c3492d38?auto=format&fit=crop&w=640&q=80";

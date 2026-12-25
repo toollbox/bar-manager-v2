@@ -8,6 +8,7 @@ import { removeCatalogImage } from "@/app/inventory/actions";
 import { TakePhotoButton } from "@/components/take-photo";
 import { getStorageImageUrl } from "@/lib/catalog-images";
 import { uploadCatalogImage } from "@/lib/catalog-image-upload";
+import type { IconLabel } from "@/lib/ingredient-icons";
 
 export function CatalogImage({
   organizationId,
@@ -16,6 +17,7 @@ export function CatalogImage({
   currentPath,
   imageUrl,
   fallbackUrl,
+  fallbackLabel,
   alt,
   compact = false,
   canUpload = true,
@@ -28,6 +30,8 @@ export function CatalogImage({
   currentPath?: string | null;
   imageUrl?: string | null;
   fallbackUrl: string;
+  /** A name written on the fallback icon's empty label. */
+  fallbackLabel?: IconLabel;
   alt: string;
   compact?: boolean;
   canUpload?: boolean;
@@ -88,6 +92,28 @@ export function CatalogImage({
           backgroundRepeat: "no-repeat",
         }}
       >
+        {fallbackLabel && src === fallbackUrl ? (
+          <svg
+            aria-hidden="true"
+            className="absolute inset-0 size-full"
+            viewBox="0 0 200 200"
+          >
+            {fallbackLabel.lines.map((line, index) => (
+              <text
+                fill="#4A3426"
+                fontFamily="Arial Rounded MT Bold, Arial, sans-serif"
+                fontSize={fallbackLabel.size}
+                fontWeight="700"
+                key={index}
+                textAnchor="middle"
+                x={line.x}
+                y={line.y}
+              >
+                {line.text}
+              </text>
+            ))}
+          </svg>
+        ) : null}
         {uploading ? (
           <span className="absolute inset-0 grid place-items-center bg-black/55 text-overlay-foreground">
             <LoaderCircle className="animate-spin" size={20} />

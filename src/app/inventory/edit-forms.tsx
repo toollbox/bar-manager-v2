@@ -146,7 +146,7 @@ type Product = {
 function BarcodeField({ saved }: { saved: string }) {
   const [value, setValue] = useState(saved);
   return (
-    <div className="col-span-2 flex items-end gap-2">
+    <div className="flex items-end gap-2 sm:col-span-2">
       <label className="min-w-0 flex-1 text-xs">
         Barcode
         <input
@@ -185,7 +185,10 @@ export function ProductEditForm({
       <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">
         Edit product & stock targets
       </summary>
-      <form action={action} className="mt-3 grid max-w-xl grid-cols-2 gap-2">
+      <form
+        action={action}
+        className="mt-3 grid max-w-xl grid-cols-1 gap-2 sm:min-w-96 sm:grid-cols-2"
+      >
         <input name="locationId" type="hidden" value={locationId} />
         <label className="text-xs">
           Brand
@@ -205,7 +208,7 @@ export function ProductEditForm({
             required
           />
         </label>
-        <div className="col-span-2 text-xs">
+        <div className="text-xs sm:col-span-2">
           <InventoryMeasurements
             editing
             baseUnit={baseUnit}
@@ -221,7 +224,7 @@ export function ProductEditForm({
           key={product.barcode ?? ""}
           saved={product.barcode ?? ""}
         />
-        <label className="col-span-2 text-xs">
+        <label className="text-xs sm:col-span-2">
           Image URL
           <input
             className={input}
@@ -236,7 +239,7 @@ export function ProductEditForm({
         >
           Save product
         </button>
-        <div className="col-span-2">
+        <div className="sm:col-span-2">
           <Feedback state={state} />
         </div>
       </form>

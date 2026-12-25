@@ -1,7 +1,11 @@
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { getIngredientIcon } from "./ingredient-icons";
+import { ingredientCategories } from "@/domain/ingredient-categories";
+import {
+  getDefaultIngredientIcon,
+  getIngredientIcon,
+} from "./ingredient-icons";
 
 describe("getIngredientIcon", () => {
   it("matches names regardless of case, spacing and punctuation", () => {
@@ -23,5 +27,36 @@ describe("getIngredientIcon", () => {
       const name = file.replace(".png", "").replaceAll("-", " ");
       expect(getIngredientIcon(name)).toBe(`/images/ingredients/${file}`);
     }
+  });
+});
+
+describe("getDefaultIngredientIcon", () => {
+  it("has a bundled picture for every category", () => {
+    for (const category of ingredientCategories) {
+      const { src } = getDefaultIngredientIcon("Falernum", category);
+      expect(existsSync(`public${src}`)).toBe(true);
+      if (category !== "Other") expect(src).not.toContain("/other.png");
+    }
+  });
+
+  it("writes the name on the label, smaller when it is long", () => {
+    const short = getDefaultIngredientIcon("Pisco", "Spirit").label!;
+    const long = getDefaultIngredientIcon("Passionfruit Syrup", "Syrup").label!;
+    expect(short.lines.map((line) => line.text)).toEqual(["PISCO"]);
+    expect(long.lines.map((line) => line.text)).toEqual([
+      "PASSIONFRUIT",
+      "SYRUP",
+    ]);
+    expect(long.size).toBeLessThan(short.size);
+  });
+
+  it("leaves fruit unlabelled and uses a plain bottle for own categories", () => {
+    expect(getDefaultIngredientIcon("Kiwi", "Fruit & Citrus").label).toBe(
+      undefined,
+    );
+    for (const category of ["My own", undefined])
+      expect(getDefaultIngredientIcon("Oddity", category).src).toContain(
+        "/other.png",
+      );
   });
 });
