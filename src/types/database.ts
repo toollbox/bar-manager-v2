@@ -23,7 +23,20 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "cocktail_ingredients": {
+            "app_settings": {
+                  Row: {
+                    "signups_enabled": boolean,"singleton": boolean
+                  }
+                  Insert: {
+                    "signups_enabled"?: boolean,"singleton"?: boolean
+                  }
+                  Update: {
+                    "signups_enabled"?: boolean,"singleton"?: boolean
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"cocktail_ingredients": {
                   Row: {
                     "cocktail_id": string,"created_at": string,"id": string,"ingredient_id": string,"notes": string | null,"organization_id": string,"preferred_product_id": string | null,"quantity_in_base_unit": number,"selection_policy": Database["public"]['Enums']["recipe_selection_policy"]
                   }
@@ -93,13 +106,13 @@ isOneToOne: false
                   ]
                 },"cocktail_productions": {
                   Row: {
-                    "cocktail_id": string,"cocktail_name": string,"created_at": string,"id": string,"location_id": string,"organization_id": string,"performed_by": string,"quantity": number,"request_id": string | null,"request_selections": Json | null
+                    "cocktail_id": string | null,"cocktail_name": string,"created_at": string,"id": string,"location_id": string,"organization_id": string,"performed_by": string,"quantity": number,"request_id": string | null,"request_selections": Json | null
                   }
                   Insert: {
-                    "cocktail_id": string,"cocktail_name": string,"created_at"?: string,"id"?: string,"location_id": string,"organization_id": string,"performed_by"?: string,"quantity": number,"request_id"?: string | null,"request_selections"?: Json | null
+                    "cocktail_id"?: string | null,"cocktail_name": string,"created_at"?: string,"id"?: string,"location_id": string,"organization_id": string,"performed_by"?: string,"quantity": number,"request_id"?: string | null,"request_selections"?: Json | null
                   }
                   Update: {
-                    "cocktail_id"?: string,"cocktail_name"?: string,"created_at"?: string,"id"?: string,"location_id"?: string,"organization_id"?: string,"performed_by"?: string,"quantity"?: number,"request_id"?: string | null,"request_selections"?: Json | null
+                    "cocktail_id"?: string | null,"cocktail_name"?: string,"created_at"?: string,"id"?: string,"location_id"?: string,"organization_id"?: string,"performed_by"?: string,"quantity"?: number,"request_id"?: string | null,"request_selections"?: Json | null
                   }
                   Relationships: [
                     {
@@ -159,6 +172,19 @@ isOneToOne: false
       referencedRelation: "organizations"
       referencedColumns: ["id"]
     }
+                  ]
+                },"instance_admins": {
+                  Row: {
+                    "created_at": string,"user_id": string
+                  }
+                  Insert: {
+                    "created_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"inventory_balances": {
                   Row: {
@@ -370,7 +396,9 @@ isOneToOne: false
                   Update: {
                     "created_at"?: string,"id"?: string,"name"?: string
                   }
-                  Relationships: []
+                  Relationships: [
+                    
+                  ]
                 },"user_preferences": {
                   Row: {
                     "display_name": string | null,"theme": string,"updated_at": string,"user_id": string,"volume_unit": string | null
@@ -411,16 +439,7 @@ isOneToOne: false
 "has_organization_role":
 { Args: { "allowed_roles": (Database["public"]['Enums']["app_role"])[],"target_organization_id": string }; Returns: boolean
                            },
-"set_member_display_name":
-{ Args: { "new_name": string,"target_organization_id": string,"target_user_id": string }; Returns: undefined
-                           },
 "is_instance_admin":
-{ Args: Record<PropertyKey, never>; Returns: boolean
-                           },
-"set_signups_enabled":
-{ Args: { "enabled": boolean }; Returns: boolean
-                           },
-"signups_enabled":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "is_organization_member":
@@ -441,9 +460,21 @@ isOneToOne: false
 "seed_starter_bar":
 { Args: { "target_location_id": string,"target_organization_id": string }; Returns: Json
                            },
+"serve_product":
+{ Args: { "request_id": string,"serving_amount": number,"serving_count": number,"serving_kind": string,"target_location_id": string,"target_organization_id": string,"target_product_id": string }; Returns: string
+                           },
+"set_member_display_name":
+{ Args: { "new_name": string,"target_organization_id": string,"target_user_id": string }; Returns: undefined
+                           },
+"set_signups_enabled":
+{ Args: { "enabled": boolean }; Returns: boolean
+                           },
+"signups_enabled":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "team_members":
 { Args: { "target_organization_id": string }; Returns: {
-              "display_name": string | null,"email": string,"role": Database["public"]['Enums']["app_role"],"user_id": string
+              "display_name": string,"email": string,"role": Database["public"]['Enums']["app_role"],"user_id": string
             }[]
                            },
 "update_inventory_product":

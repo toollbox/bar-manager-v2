@@ -163,7 +163,7 @@ test("owner can load stock, edit targets, pour, preserve history, and switch loc
       page.getByText("Location created and selected."),
     ).toBeVisible();
     await page.goto("/service");
-    await expect(page.getByText("0 of 6 available")).toBeVisible();
+    await expect(page.getByText("0 of 6 cocktails available")).toBeVisible();
     await page
       .getByLabel("Current location", { exact: true })
       .selectOption(f.location);
@@ -171,7 +171,7 @@ test("owner can load stock, edit targets, pour, preserve history, and switch loc
     await expect(
       page.getByRole("button", { name: "Switch", exact: true }),
     ).toHaveCount(0);
-    await expect(page.getByText("6 of 6 available")).toBeVisible();
+    await expect(page.getByText("6 of 6 cocktails available")).toBeVisible();
   } finally {
     await f.cleanup();
   }

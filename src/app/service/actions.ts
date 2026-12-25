@@ -3,6 +3,7 @@
 import { z } from "zod";
 
 import { ALL_ROLES, requireRole } from "@/data/auth";
+import { servingKinds } from "@/domain/serving";
 import { revalidateWorkspace } from "@/lib/revalidate-workspace";
 
 export type ProductionState = {
@@ -70,4 +71,46 @@ export async function makeCocktail(
     status: "success",
     message: `${result.data.quantity} drink${result.data.quantity === 1 ? "" : "s"} made. Inventory and history were updated.`,
   };
+}
+
+const servingSchema = z.object({
+  productId: z.uuid(),
+  locationId: z.uuid(),
+  kind: z.enum(servingKinds),
+  /** Per drink, in the product's base unit. */
+  amount: z.number().positive().max(10000),
+  count: z.number().int().min(1).max(100),
+  requestId: z.uuid(),
+});
+
+/** Serves a product on its own (a shot, a can, a glass), without a recipe. */
+export async function serveProduct(
+  input: z.input<typeof servingSchema>,
+): Promise<{ status: "success" | "error"; message: string }> {
+  const result = servingSchema.safeParse(input);
+  if (!result.success)
+    return { status: "error", message: "Check the amount and quantity." };
+
+  // Every role, including bartenders, may serve; the database enforces membership.
+  const { supabase, membership } = await requireRole(ALL_ROLES, "serve drinks");
+  const { error } = await supabase.rpc("serve_product", {
+    target_organization_id: membership.organization_id,
+    target_location_id: result.data.locationId,
+    target_product_id: result.data.productId,
+    serving_kind: result.data.kind,
+    serving_amount: result.data.amount,
+    serving_count: result.data.count,
+    request_id: result.data.requestId,
+  });
+  revalidateWorkspace();
+  if (error)
+    return {
+      status: "error",
+      message: error.message.includes("Insufficient inventory")
+        ? "Stock changed and there is not enough left. Check the new amount."
+        : error.message.includes("not eligible")
+          ? "This product cannot be served at this location."
+          : "The drink could not be recorded. No inventory was changed.",
+    };
+  return { status: "success", message: "Recorded." };
 }

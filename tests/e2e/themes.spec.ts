@@ -100,7 +100,7 @@ test("all themes save per user, render across pages, and survive another browser
         theme.id,
       );
       await expect(
-        page.getByText("6 of 6 available", { exact: true }),
+        page.getByText("6 of 6 cocktails available", { exact: true }),
       ).toBeVisible();
       await page.goto("/settings");
     }

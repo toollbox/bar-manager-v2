@@ -902,6 +902,49 @@ export async function runIntegration() {
     );
     console.log("PASS: volume unit preference accepts ml or fl oz and stays private");
 
+    // A product served on its own: a can, a shot or a glass.
+    const bar = await f.user();
+    const { data: energy } = await api
+      .from("ingredients")
+      .insert({ organization_id: org, name: "Energy Drink", category: "Other", base_unit: "ml", default_unit: "ml" })
+      .select("id")
+      .single();
+    const created = await api.rpc("create_inventory_product", {
+      target_organization_id: org, target_location_id: location, target_ingredient_id: energy.id,
+      product_brand: "Monster", product_name: "Ultra", product_bottle_size: 473, opening_quantity: 1000,
+    });
+    assert.equal(created.error, null);
+    const canStock = async () =>
+      Number((await api.from("inventory_balances").select("quantity").eq("location_id", location).eq("inventory_product_id", created.data).single()).data.quantity);
+    const serving = {
+      target_organization_id: org, target_location_id: location, target_product_id: created.data,
+      serving_kind: "can", serving_amount: 473, serving_count: 1, request_id: randomUUID(),
+    };
+    const twice = await Promise.all([api.rpc("serve_product", serving), api.rpc("serve_product", serving)]);
+    twice.forEach((result) => assert.equal(result.error, null));
+    assert.equal(twice[0].data, twice[1].data);
+    assert.equal(await canStock(), 527);
+    assert.ok((await api.rpc("serve_product", { ...serving, serving_count: 2 })).error, "a request cannot change");
+    for (const wrong of [
+      { serving_count: 2 }, { serving_count: 0 }, { serving_amount: 0 }, { serving_amount: -473 },
+      { serving_amount: "NaN" }, { serving_kind: "bucket" }, { target_product_id: randomUUID() },
+    ])
+      assert.ok((await api.rpc("serve_product", { ...serving, request_id: randomUUID(), ...wrong })).error, JSON.stringify(wrong));
+    assert.ok((await bar.api.rpc("serve_product", { ...serving, request_id: randomUUID() })).error, "outsiders cannot serve");
+    const rivals = await Promise.all([1, 2].map(() => api.rpc("serve_product", { ...serving, request_id: randomUUID() })));
+    assert.equal(rivals.filter((result) => !result.error).length, 1, "the last can is served once");
+    assert.equal(await canStock(), 54);
+    const { data: served } = await api
+      .from("cocktail_productions")
+      .select("cocktail_id, cocktail_name, quantity, cocktail_production_ingredients(ingredient_name, product_label, quantity_used)")
+      .eq("id", twice[0].data)
+      .single();
+    assert.deepEqual(served, {
+      cocktail_id: null, cocktail_name: "Monster Ultra (can)", quantity: 1,
+      cocktail_production_ingredients: [{ ingredient_name: "Energy Drink", product_label: "Monster Ultra", quantity_used: 473 }],
+    });
+    console.log("PASS: shots, cans and glasses deduct exact stock once and are kept in history");
+
     // Instance-wide sign-up control, enforced by a trigger on auth.users.
     const original = await f.admin
       .from("app_settings")

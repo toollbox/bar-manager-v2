@@ -126,7 +126,7 @@ hosted project's dashboard and re-check them after any settings change:
 | Authentication → Sign In / Providers: **Minimum password length** | 8 or more       | The app enforces 8 characters and a letter and a digit; the project should not be looser.                                            |
 | Project Settings → Data API: **Max rows**        | 1000            | `fetchAll` ([src/data/paginate.ts](src/data/paginate.ts)) treats a page shorter than 1000 rows as the last one. A lower cap would silently drop rows. |
 | Authentication → URL Configuration: **Site URL** | the app's URL   | Confirmation and invitation emails link back to it.                                                                                  |
-| Migrations                                       | all applied     | Run `supabase db push` for the linked project; the latest is `20261222090000_product_barcode_matching.sql`.                         |
+| Migrations                                       | all applied     | Run `supabase db push` for the linked project; the latest is `20261225090000_serve_product.sql`.                         |
 
 ### Closing sign-ups
 
@@ -318,6 +318,11 @@ During service, the bartender selects the exact product used for each recipe
 ingredient. Drink production runs as one locked database transaction: it checks
 live stock and recipe rules, records exact product usage, writes inventory
 movements, updates balances, and creates production history together.
+
+Service also has **Shots** and **Cans & glasses** tabs, which serve a product in
+stock without a recipe (`serve_product`). The ingredient's category decides the
+tab and the serving sizes; see `src/domain/serving.ts`. These drinks are counted
+in history and reports like cocktails.
 
 The operations dashboard reports live product, recipe, low-stock, and daily
 production totals. Purchasing recommendations refill products from their

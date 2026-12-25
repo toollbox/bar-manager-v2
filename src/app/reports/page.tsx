@@ -130,7 +130,7 @@ export default async function ReportsPage({
               <section className="rounded-2xl bg-surface p-6">
                 <h2 className="mb-4 flex items-center gap-2.5 font-semibold">
                   <Martini className="shrink-0 text-secondary" size={18} />
-                  Popular cocktails
+                  Popular drinks
                 </h2>
                 {report.cocktails.map((c) => (
                   <p className="flex justify-between py-2 text-sm" key={c.name}>

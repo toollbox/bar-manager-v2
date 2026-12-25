@@ -207,7 +207,7 @@ test("ounce entries work across inventory, recipes, pours, reports and receipts"
       .getByRole("button", { name: "Make 8 drinks", exact: true })
       .click();
     await expect(
-      page.getByText("0 of 1 available", { exact: true }),
+      page.getByText("0 of 1 cocktails available", { exact: true }),
     ).toBeVisible();
     expect(await balance()).toBe(0);
     await page.goto("/reports");
